@@ -1,0 +1,45 @@
+# Supabase settings for local development (npx supabase start).
+# The hosted project needs the same settings in the dashboard; README.md lists them.
+project_id = "fml-ticketing-portal"
+
+[db]
+major_version = 17
+
+[db.seed]
+# Off: the database starts empty. Sample data only loads if someone runs seed.sql by hand.
+enabled = false
+sql_paths = ["./seed.sql"]
+
+[auth]
+site_url = "http://localhost:3000"
+additional_redirect_urls = ["http://localhost:3000/auth/confirm"]
+# Staff accounts are created by a Staff Admin, never by visitors.
+enable_signup = false
+enable_anonymous_sign_ins = false
+minimum_password_length = 8
+# The app also requires a special character and rejects passwords containing the person's name.
+password_requirements = "letters_digits"
+jwt_expiry = 3600
+enable_refresh_token_rotation = true
+
+[auth.email]
+enable_signup = false
+enable_confirmations = false
+secure_password_change = true
+# Reset links: 30 minutes, single use.
+otp_expiry = 1800
+
+[auth.mfa]
+max_enrolled_factors = 2
+
+[auth.mfa.totp]
+enroll_enabled = true
+verify_enabled = true
+
+[auth.mfa.phone]
+enroll_enabled = false
+verify_enabled = false
+
+[storage]
+# Off: the database starts empty. Sample data only loads if someone runs seed.sql by hand.
+enabled = false

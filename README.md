@@ -1,36 +1,115 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Fourche Maline Ticketing System
 
-## Getting Started
+Staff application for corporate travel and travel-document management. Built with Next.js (App Router), TypeScript, Tailwind CSS and Supabase (database, sign-in, private file storage). The front end is intended for Cloudflare.
 
-First, run the development server:
+## Status: slice 2
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+Built so far:
+
+- Design tokens and shared building blocks; app shell with a role-based menu and sign-out.
+- Dashboard (`/`) and Trips (`/trips?view=d3|d14|upcoming|past|cancelled`), now reading Supabase.
+- Travel readiness rules (`src/domain/readiness.ts`) and the `ReadinessPill` with its checks popover.
+- Database: tables, row-level security, append-only activity log and sign-in lockout (`supabase/migrations`), with a rollback script (`supabase/rollback`) and fictional sample data (`supabase/seed.sql`).
+- Staff sign-in: email and password, then a 6-digit code from Microsoft Authenticator (required for everyone). Lockout for 10 minutes after 5 wrong passwords, or after 5 wrong authenticator or backup codes, backup codes, password reset by email, first sign-in (own password, then authenticator, then backup codes), and sign-out after 30 minutes without activity.
+- Roles: Staff Admin, Staff and IT (`src/domain/auth-policy.ts`). IT has no access to passenger, document or trip data.
+
+**Not ready for production yet.** See "Known gaps" below.
+
+## Setting up Supabase
+
+New to this? Follow the plain-language, step-by-step version instead: [docs/setup-guide.md](docs/setup-guide.md).
+
+1. Create a Supabase project (region close to Ghana, for example eu-west).
+2. Copy `.env.example` to `.env.local` and fill it in from Project Settings > API Keys. Keep the secret key out of git and chat.
+3. Run the database migrations, in number order. With the Supabase CLI: `npx supabase link` then `npx supabase db push`. Without it: paste each file in `supabase/migrations/` into the SQL editor and run it, oldest first.
+4. Optional sample data: run `supabase/seed.sql` the same way (fictional people only).
+5. In the dashboard, match `supabase/config.toml`:
+   - Authentication > Sign In / Providers: turn off "Allow new users to sign up". Email provider on.
+   - Authentication > Multi-Factor: TOTP enabled.
+   - Authentication > Policies (passwords): minimum 8 characters, letters and digits; turn on leaked password protection.
+   - Authentication > URL Configuration: Site URL is your address; add `<site>/auth/confirm` as a redirect URL.
+   - Email OTP / link expiry: 1800 seconds.
+   - Email templates > Reset password: link to `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=recovery&next=/sign-in/new-password`.
+6. Create the first Staff Admin. In Authentication > Users, "Add user" with their work email and a temporary password (tick "Auto confirm"). Then in the SQL editor:
+
+   ```sql
+   insert into public.staff_profiles (user_id, full_name, role)
+   select id, 'Full Name', 'staff_admin' from auth.users where email = 'their.work@email';
+   ```
+
+   On first sign-in they choose their own password, set up Microsoft Authenticator and save backup codes. Further staff are added the same way until the Staff screen exists.
+
+To undo, run the files in `supabase/rollback/` newest first (`…000002…` then `…000001…`). The core rollback deletes all data in these tables.
+
+Database access tests (`supabase/tests/rls.test.sql`) run with `npx supabase test db`, which needs Docker or a linked project.
+
+## Commands
+
+| Command | What it does |
+|---|---|
+| `npm run dev` | Development server on http://localhost:3000 |
+| `npm run check` | Type check, lint and unit tests |
+| `npm run test:e2e` | Builds, starts on port 3100 and runs the Playwright browser and accessibility tests |
+
+First run of the browser tests needs `npx playwright install chromium`.
+
+### End-to-end tests
+
+Without Supabase settings, only the signed-out tests run; the rest are skipped. To run the screens behind sign-in, use a test Supabase project with the sample data and a test staff account, then save a signed-in session once by hand:
+
+```
+npx playwright codegen http://localhost:3000/sign-in --save-storage=e2e/.auth/staff.json
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Sign in fully (including the authenticator code), close the window, then run with `E2E_STORAGE_STATE=e2e/.auth/staff.json`. The `e2e/.auth` folder is ignored by git; never commit it. Sessions expire, so repeat this when tests start skipping or failing at sign-in.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Layout
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```
+src/
+  app/                    pages and routes only (kept thin)
+    (staff)/              staff screens inside the app shell: Dashboard, Trips, No access
+    sign-in/              sign-in, code, set-up, backup code, password and reset screens
+    auth/confirm/         landing page for email links
+  assets/                 company logo
+  components/
+    brand/                logo component
+    auth/                 sign-in forms, one per file
+    readiness/            readiness pill and icons
+    shell/                sidebar and menu list
+    trips/                trip tables
+    ui/                   shared building blocks (chips, buttons, cards, tables)
+  domain/                 business rules with no screens or database code, plus their tests
+  data/                   loads screen data from Supabase (server only) and the shapes it returns
+  lib/
+    env/                  settings: public.ts (browser-safe) and server.ts (secret key, server only)
+    supabase/             server.ts (as the signed-in person) and admin.ts (secret key, server only)
+    auth/                 session and role checks, cookie names
+  server/
+    auth/actions/         sign-in server actions, one file per step
+    auth/                 lockout rules, lock counter, backup codes
+    activity-log.ts       append-only activity log
+  proxy.ts                runs before every request: session refresh, sign-in redirects, 30-minute timeout
+scripts/                  check-browser-bundle.mjs: fails the build if a secret reaches browser code
+supabase/                 migrations (run in number order), rollbacks, sample data, database tests, local config
+e2e/                      Playwright browser tests
+docs/                     setup-guide.md: plain-language, step-by-step setup
+```
 
-## Learn More
+## Readiness rules
 
-To learn more about Next.js, take a look at the following resources:
+Each booked trip gets three checks: document verified, validity (passport: at least 6 months left at departure; Ghana Card on domestic trips: valid on the day) and name matches booking.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+- Any failed check: **Not travel ready**.
+- Otherwise any check needing review: **Action required** (for example, a passport valid for less than one month above the minimum).
+- Otherwise anything not explicitly passed: **Pending assessment**. An upload is not a verification, and unknown results never count as passed.
+- Only when every check passed: **Travel ready**.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+The 6-month minimum and 1-month warning margin are constants for now and become Settings in a later slice.
 
-## Deploy on Vercel
+## Known gaps
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- Nothing has yet been run against a real Supabase database: the migration, row-level security tests and sign-in flow need a project (see above).
+- "A Staff Admin is notified" after a backup code is used is recorded in the activity log only; email notifications come with the reminders slice.
+- Staff Admins cannot yet unlock accounts or reset someone's authenticator from the app (the Staff screen comes later). For now: delete the row in `sign_in_attempts`, or remove the factor in Authentication > Users.
+- Data screens load all rows and filter on the server; paging and SQL-side filtering come as data grows.
