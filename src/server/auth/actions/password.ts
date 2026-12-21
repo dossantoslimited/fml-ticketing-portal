@@ -3,10 +3,11 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { passwordIsAcceptable } from "@/domain/auth-policy";
+import { isWorkEmail, passwordIsAcceptable } from "@/domain/auth-policy";
 import { RESET_EMAIL_COOKIE, cookieOptions } from "@/lib/auth/cookies";
 import { getSignInState } from "@/lib/auth/session";
 import { publicEnv } from "@/lib/env/public";
+import { allowedEmailDomains } from "@/lib/env/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createUserClient } from "@/lib/supabase/server";
 import { logActivity } from "@/server/activity-log";
@@ -73,7 +74,10 @@ const resetSchema = z.object({ email: z.email().max(254) });
 export async function requestReset(_previous: FormState, form: FormData): Promise<FormState> {
   // Check the email looks like an email.
   const parsed = resetSchema.safeParse({ email: form.get("email") });
-  if (!parsed.success) return { error: "Enter your work email address, for example name@fourchemaline.com." };
+  if (!parsed.success) return { error: "Enter your work email address." };
+
+  // Reset links only go to company email addresses.
+  if (!isWorkEmail(parsed.data.email, allowedEmailDomains())) return { error: "Use your work email address." };
 
   // Ask Supabase to send the email. Errors are not shown, so nobody can test which emails exist.
   const supabase = await createUserClient();

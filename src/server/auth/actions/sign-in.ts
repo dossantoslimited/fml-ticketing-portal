@@ -2,7 +2,9 @@
 
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { isWorkEmail } from "@/domain/auth-policy";
 import { safeNextPath } from "@/lib/auth/cookies";
+import { allowedEmailDomains } from "@/lib/env/server";
 import { getSignInState, nextSignInStep } from "@/lib/auth/session";
 import { createUserClient } from "@/lib/supabase/server";
 import type { FormState } from "../form-state";
@@ -23,6 +25,9 @@ export async function signIn(_previous: FormState, form: FormData): Promise<Form
   const parsed = credentialsSchema.safeParse({ email: form.get("email"), password: form.get("password") });
   if (!parsed.success) return { error: "Enter your work email and password." };
   const { email, password } = parsed.data;
+
+  // Only company email addresses may sign in. Checked before the password, so it costs no attempt.
+  if (!isWorkEmail(email, allowedEmailDomains())) return { error: "Use your work email address." };
 
   // Check the password through the lockout rules.
   const supabase = await createUserClient();

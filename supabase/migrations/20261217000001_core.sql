@@ -187,6 +187,11 @@ alter default privileges in schema public revoke all on tables from anon;
 revoke execute on all functions in schema public from anon, public;
 grant execute on function public.app_role(), public.is_verified_session(), public.can_read_travel_data() to authenticated;
 
+-- Signed-in users may read these tables; the policies below decide which rows.
+-- Granted explicitly so the setup does not depend on Supabase's "grant API access automatically" switch.
+grant usage on schema public to authenticated;
+grant select on public.staff_profiles, public.clients, public.passengers, public.trips, public.activity_log to authenticated;
+
 -- Staff can read their own profile during sign-in (before verification) to know what to do next.
 create policy "Read own staff profile" on public.staff_profiles
   for select to authenticated using (user_id = (select auth.uid()));

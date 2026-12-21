@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   INACTIVITY_LIMIT_MS,
+  isWorkEmail,
+  parseEmailDomains,
   attemptsWarning,
   codesWarning,
   canAccess,
@@ -102,5 +104,31 @@ describe("codes", () => {
   it("backup codes reject confusable or wrong-length input", () => {
     expect(normaliseBackupCode("4KT0-QW2M")).toBeNull(); // 0 is not in the alphabet
     expect(normaliseBackupCode("4KT9-QW2")).toBeNull();
+  });
+});
+
+describe("work email domains", () => {
+  const domains = parseEmailDomains(" Company.example , @partner.example,, ");
+
+  it("reads a comma-separated list, ignoring case, spaces, a leading @ and blanks", () => {
+    expect(domains).toEqual(["company.example", "partner.example"]);
+    expect(parseEmailDomains(undefined)).toEqual([]);
+  });
+
+  it("accepts addresses on an allowed domain, in any case", () => {
+    expect(isWorkEmail("ama@company.example", domains)).toBe(true);
+    expect(isWorkEmail("Kofi@PARTNER.example", domains)).toBe(true);
+  });
+
+  it("refuses other domains, sub-domains and look-alikes", () => {
+    expect(isWorkEmail("ama@gmail.example", domains)).toBe(false);
+    expect(isWorkEmail("ama@mail.company.example", domains)).toBe(false);
+    expect(isWorkEmail("ama@company.example.evil.example", domains)).toBe(false);
+    expect(isWorkEmail("company.example@evil.example", domains)).toBe(false);
+    expect(isWorkEmail("no-at-sign", domains)).toBe(false);
+  });
+
+  it("refuses everyone when no domains are set", () => {
+    expect(isWorkEmail("ama@company.example", [])).toBe(false);
   });
 });

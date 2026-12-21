@@ -26,6 +26,23 @@ export function homeFor(role: StaffRole): string {
   return canAccess(role, "dashboard") ? "/" : "/no-access";
 }
 
+// ---------- work email domains ----------
+
+/** Turns "fourche-maline.com, PMDGL.com" into ["fourche-maline.com", "pmdgl.com"]. Blank entries are dropped. */
+export function parseEmailDomains(raw: string | undefined): string[] {
+  return (raw ?? "")
+    .split(",")
+    .map((d) => d.trim().toLowerCase().replace(/^@/, ""))
+    .filter(Boolean);
+}
+
+/** True only when the part after "@" is exactly one of the allowed domains (no sub-domains, no look-alikes). */
+export function isWorkEmail(email: string, allowedDomains: readonly string[]): boolean {
+  const at = email.lastIndexOf("@");
+  if (at < 1) return false;
+  return allowedDomains.includes(email.slice(at + 1).trim().toLowerCase());
+}
+
 // ---------- lockout ----------
 
 export const MAX_FAILED_ATTEMPTS = 5;

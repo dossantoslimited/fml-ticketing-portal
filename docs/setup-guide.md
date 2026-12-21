@@ -58,7 +58,7 @@ Extra protections:
 
 ## Where every key goes (read this once)
 
-The system uses four settings. Two of them are keys. You never send them to anyone, including Claude. You only paste them into the places below.
+The system uses five settings. Two of them are keys. You never send them to anyone, including Claude. You only paste them into the places below.
 
 | Setting | What it is | Secret? | On your computer | On Cloudflare (when live) |
 |---|---|---|---|---|
@@ -66,6 +66,7 @@ The system uses four settings. Two of them are keys. You never send them to anyo
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Key the screens use; the database rules still apply | No | `.env.local` | Build variable |
 | `NEXT_PUBLIC_SITE_URL` | The address staff type in the browser | No | `.env.local` | Build variable |
 | `SUPABASE_SECRET_KEY` | Master key that skips the database rules | **Yes** | `.env.local` | **Secret** (encrypted), never a plain variable |
+| `ALLOWED_EMAIL_DOMAINS` | Work email domains allowed to sign in, separated by commas (e.g. `fourche-maline.com,pmdgl.com`). Anyone else is refused | No | `.env.local` | Plain variable |
 
 Rules that keep the secret key safe:
 
@@ -112,6 +113,7 @@ The screens need to know the address of your Supabase project and its keys.
    NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
    SUPABASE_SECRET_KEY=sb_secret_...
    NEXT_PUBLIC_SITE_URL=http://localhost:3000
+   ALLOWED_EMAIL_DOMAINS=fourche-maline.com,pmdgl.com
    ```
 
 7. Save the file (Ctrl+S).
