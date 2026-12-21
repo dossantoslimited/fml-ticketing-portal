@@ -1,0 +1,188 @@
+import type { ReactNode } from "react";
+import { ReadinessPill } from "@/components/readiness/readiness-pill";
+import { Card, CardHeader, Chip, TableWrap, rowTh, td, th } from "@/components/ui/primitives";
+import type { PassengerDetail } from "@/data/account-views";
+import type { TripRow } from "@/data/views";
+import { DOCUMENT_STATUS_LABEL } from "@/domain/documents";
+import { cn, formatDate, formatDateTime, formatTime } from "@/lib/format";
+import { BackLink, Breadcrumb, ProfileChip } from "./account-ui";
+import { PersonalDetails } from "./personal-details";
+
+/**
+ * The whole passenger or customer profile: header, personal details, upcoming trips,
+ * documents, trip history and notifications. The same layout serves both, as in the design.
+ */
+export function PassengerProfile({ p }: { p: PassengerDetail }) {
+  // Where "Back" goes and what the breadcrumb shows.
+  const back = p.client ? { href: `/clients/${p.client.id}`, label: `Back to ${p.client.name}` } : { href: "/customers", label: "Back to customers" };
+  const trail = p.client
+    ? [{ label: "Clients", href: "/clients" }, { label: p.client.name, href: `/clients/${p.client.id}` }, { label: "Passengers", href: "/passengers" }, { label: p.fullName }]
+    : [{ label: "Customers", href: "/customers" }, { label: p.fullName }];
+
+  return (
+    <>
+      <header className="flex flex-wrap items-end justify-between gap-4">
+        <div className="flex flex-col gap-2">
+          <BackLink href={back.href}>{back.label}</BackLink>
+          <Breadcrumb trail={trail} />
+          <div className="flex flex-col gap-1.5">
+            <h1 className="text-2xl font-bold">{p.fullName}</h1>
+            <span className="flex flex-wrap gap-1.5">
+              {p.client ? <Chip tone="co">{p.client.name}</Chip> : <span className="text-[13px] font-semibold">Customer</span>}
+              <ProfileChip closed={Boolean(p.closed)} long />
+            </span>
+          </div>
+        </div>
+        {/* Upload and new trip arrive with the Documents and Trips screens. */}
+        <div className="flex flex-wrap gap-2">
+          <ComingSoon label="Upload document" />
+          <ComingSoon label="New trip" primary />
+        </div>
+      </header>
+
+      <div className="grid items-start gap-5 [grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr))]">
+        <PersonalDetails p={p} upcomingTrips={p.upcoming.length} />
+        <Card className="flex flex-col">
+          <CardHeader title="Upcoming trips" />
+          <div className="flex flex-col gap-2.5 px-4 pb-4">
+            {p.upcoming.length ? p.upcoming.map((t) => <TripCard key={t.id} trip={t} name={p.fullName} />) : <p className="text-muted">No upcoming trips booked.</p>}
+          </div>
+        </Card>
+      </div>
+
+      <Documents rows={p.documents} />
+
+      <div className="grid items-start gap-5 [grid-template-columns:repeat(auto-fit,minmax(min(420px,100%),1fr))]">
+        <TripHistory rows={p.history} showClient={Boolean(p.client)} />
+        <Card className="flex flex-col">
+          <CardHeader title="Notification history" />
+          <p className="px-4 pb-4 text-muted">No reminders sent yet. Reminders arrive with the Reminders screen.</p>
+        </Card>
+      </div>
+    </>
+  );
+}
+
+/** A button for a feature that is not built yet: visible, but clearly unavailable. */
+export function ComingSoon({ label, primary }: { label: string; primary?: boolean }) {
+  return (
+    <span
+      aria-disabled="true"
+      title="Arrives with a later screen"
+      className={cn(
+        "inline-flex min-h-10 cursor-not-allowed items-center rounded-lg border px-3.5 text-sm font-semibold opacity-50",
+        primary ? "border-action bg-action text-white" : "border-field bg-white text-body",
+      )}
+    >
+      {label}
+    </span>
+  );
+}
+
+// "Tue 22 Dec 2026, 13:20 to 21:05"
+function journeyTimes(t: TripRow) {
+  const day = new Intl.DateTimeFormat("en-GB", { weekday: "short", timeZone: "Africa/Accra" }).format(new Date(t.departsAt));
+  return `${day} ${formatDate(t.departsAt)}, ${formatTime(t.departsAt)} to ${formatTime(t.arrivesAt)}`;
+}
+
+/** One upcoming trip: route, readiness, times and the deciding check's note. */
+function TripCard({ trip, name }: { trip: TripRow; name: string }) {
+  const validity = trip.readiness?.checks.find((c) => c.id === "validity");
+  const tone = trip.readiness?.key === "ready" ? "bg-page" : trip.readiness?.key === "not_ready" ? "bg-bad-bg text-bad-ink" : "bg-warn-bg text-[#5C3300]";
+  return (
+    <div className="flex flex-col gap-2.5 rounded-[10px] border border-line p-3.5">
+      <div className="flex flex-wrap justify-between gap-2">
+        <strong className="text-lg font-semibold">{trip.route}</strong>
+        {trip.readiness ? <ReadinessPill passengerName={name} route={trip.route} departsAt={trip.departsAt} readiness={trip.readiness} /> : null}
+      </div>
+      <div className="text-[13px] text-muted">
+        {trip.flight}. {journeyTimes(trip)}
+        {trip.domestic ? ". Domestic" : ""}
+      </div>
+      {validity ? <div className={cn("rounded-lg px-2.5 py-2 text-[13px]", tone)}>{validity.note}</div> : null}
+    </div>
+  );
+}
+
+// Chip colour for each document status.
+const DOC_TONE = { valid: "ok", expiring_soon: "warn", expired: "bad", not_verified: "na" } as const;
+
+/** Travel documents on file. Numbers are not shown here; they stay locked away in the database. */
+function Documents({ rows }: { rows: PassengerDetail["documents"] }) {
+  return (
+    <Card className="flex flex-col">
+      <CardHeader title="Travel documents">
+        <span className="text-[13px] text-muted">Previous documents are retained as superseded records</span>
+      </CardHeader>
+      {rows.length ? (
+        <TableWrap label="Travel documents">
+          <thead>
+            <tr>
+              <th scope="col" className={cn(th, "w-[25%]")}>Type</th>
+              <th scope="col" className={cn(th, "w-[25%]")}>Uploaded</th>
+              <th scope="col" className={cn(th, "w-[25%]")}>Expires</th>
+              <th scope="col" className={cn(th, "w-[25%]")}>Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((d) => (
+              <tr key={d.id} className="group">
+                <th scope="row" className={rowTh}>{d.type}</th>
+                <td className={td}>{formatDateTime(d.uploadedAt)}</td>
+                <td className={cn(td, !d.expiresOn && "text-muted")}>{d.expiresOn ? formatDate(d.expiresOn) : "Not read yet"}</td>
+                <td className={td}>
+                  <Chip tone={DOC_TONE[d.status]}>{DOCUMENT_STATUS_LABEL[d.status]}</Chip>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </TableWrap>
+      ) : (
+        <Empty>No travel documents on file yet.</Empty>
+      )}
+    </Card>
+  );
+}
+
+// Labels and chip colours for past trips.
+const HISTORY = { booked: ["Departed", "na"], completed: ["Completed", "na"], cancelled: ["Cancelled", "bad"] } as const;
+
+/** Completed, cancelled and past trips, newest first. */
+function TripHistory({ rows, showClient }: { rows: TripRow[]; showClient: boolean }) {
+  return (
+    <Card className="flex flex-col">
+      <CardHeader title="Trip history" />
+      {rows.length ? (
+        <TableWrap label="Trip history">
+          <thead>
+            <tr>
+              <th scope="col" className={cn(th, "w-[34%]")}>Route</th>
+              <th scope="col" className={cn(th, "w-[26%]")}>Date</th>
+              {showClient ? <th scope="col" className={cn(th, "w-[22%]")}>Client</th> : null}
+              <th scope="col" className={cn(th, "w-[18%]")}>Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((t) => (
+              <tr key={t.id} className="group">
+                <th scope="row" className={rowTh}>{t.route}</th>
+                <td className={td}>{formatDate(t.departsAt)}</td>
+                {showClient ? <td className={td}>{t.account}</td> : null}
+                <td className={td}>
+                  <Chip tone={HISTORY[t.status][1]}>{HISTORY[t.status][0]}</Chip>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </TableWrap>
+      ) : (
+        <Empty>No past trips yet.</Empty>
+      )}
+    </Card>
+  );
+}
+
+// Grey message for an empty table.
+export function Empty({ children }: { children: ReactNode }) {
+  return <p className="px-4 pb-5 text-muted">{children}</p>;
+}

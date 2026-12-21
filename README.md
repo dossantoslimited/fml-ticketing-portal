@@ -2,7 +2,7 @@
 
 Staff application for corporate travel and travel-document management. Built with Next.js (App Router), TypeScript, Tailwind CSS and Supabase (database, sign-in, private file storage). The front end is intended for Cloudflare.
 
-## Status: slice 2
+## Status: slice 3
 
 Built so far:
 
@@ -11,6 +11,7 @@ Built so far:
 - Travel readiness rules (`src/domain/readiness.ts`) and the `ReadinessPill` with its checks popover.
 - Database: tables, row-level security, append-only activity log and sign-in lockout (`supabase/migrations`), with a rollback script (`supabase/rollback`) and fictional sample data (`supabase/seed.sql`).
 - Staff sign-in: email and password, then a 6-digit code from Microsoft Authenticator (required for everyone). Lockout for 10 minutes after 5 wrong passwords, or after 5 wrong authenticator or backup codes, backup codes, password reset by email, first sign-in (own password, then authenticator, then backup codes), and sign-out after 30 minutes without activity.
+- Clients (`/clients`, register, profile with coordinator, passengers, upcoming trips and document alerts), Passengers (`/passengers`) and Customers (`/customers`): add by manual entry, edit contact details, close a profile with a reason. Writes run as the signed-in staff member under row-level security.
 - Roles: Staff Admin, Staff and IT (`src/domain/auth-policy.ts`). IT has no access to passenger, document or trip data.
 
 **Not ready for production yet.** See "Known gaps" below.
@@ -39,7 +40,7 @@ New to this? Follow the plain-language, step-by-step version instead: [docs/setu
 
    On first sign-in they choose their own password, set up Microsoft Authenticator and save backup codes. Further staff are added the same way until the Staff screen exists.
 
-To undo, run the files in `supabase/rollback/` newest first (`…000002…` then `…000001…`). The core rollback deletes all data in these tables.
+To undo, run the files in `supabase/rollback/` newest first (`20261221000001…`, then `…000002…`, then `…000001…`). The core rollback deletes all data in these tables.
 
 Database access tests (`supabase/tests/rls.test.sql`) run with `npx supabase test db`, which needs Docker or a linked project.
 
@@ -109,7 +110,8 @@ The 6-month minimum and 1-month warning margin are constants for now and become 
 
 ## Known gaps
 
-- Nothing has yet been run against a real Supabase database: the migration, row-level security tests and sign-in flow need a project (see above).
+- The database tests (`supabase/tests/rls.test.sql`) have not been run yet; they need the Supabase CLI.
+- Adding a passenger by uploading a document, reopening a closed profile, and the document number column arrive with the Documents slice.
 - "A Staff Admin is notified" after a backup code is used is recorded in the activity log only; email notifications come with the reminders slice.
 - Staff Admins cannot yet unlock accounts or reset someone's authenticator from the app (the Staff screen comes later). For now: delete the row in `sign_in_attempts`, or remove the factor in Authentication > Users.
 - Data screens load all rows and filter on the server; paging and SQL-side filtering come as data grows.

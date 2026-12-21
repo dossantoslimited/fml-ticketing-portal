@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { Sidebar } from "@/components/shell/sidebar";
+import { SidebarPlaceholder } from "@/components/shell/sidebar-placeholder";
 import { ROLE_LABEL } from "@/domain/auth-policy";
 import { requireStaff } from "@/lib/auth/session";
 
@@ -8,7 +9,7 @@ export default function StaffLayout({ children }: LayoutProps<"/">) {
   return (
     <div className="flex min-h-screen flex-col bg-page lg:h-screen lg:flex-row lg:overflow-hidden">
       <div className="flex-none lg:h-screen lg:w-62">
-        <Suspense fallback={<Sidebar userName="" userRole="" />}>
+        <Suspense fallback={<SidebarPlaceholder />}>
           <SignedInSidebar />
         </Suspense>
       </div>

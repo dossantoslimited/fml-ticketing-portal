@@ -38,9 +38,9 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     label: "Accounts",
     items: [
-      { label: "Clients", href: "/clients", icon: ICON.building, area: "accounts", ready: false },
-      { label: "Passengers", href: "/passengers", icon: ICON.people, area: "accounts", ready: false },
-      { label: "Customers", href: "/customers", icon: ICON.person, area: "accounts", ready: false },
+      { label: "Clients", href: "/clients", icon: ICON.building, area: "accounts", ready: true },
+      { label: "Passengers", href: "/passengers", icon: ICON.people, area: "accounts", ready: true },
+      { label: "Customers", href: "/customers", icon: ICON.person, area: "accounts", ready: true },
     ],
   },
   {

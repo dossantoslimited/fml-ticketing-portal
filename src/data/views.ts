@@ -7,6 +7,7 @@ import type { TripStatus } from "@/domain/types";
 // One row in a trips table.
 export interface TripRow {
   id: string;
+  passengerId: string;
   passengerName: string;
   account: string;
   isCustomer: boolean;
