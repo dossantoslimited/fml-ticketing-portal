@@ -46,8 +46,8 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     label: "Documents",
     items: [
-      { label: "Documents", href: "/documents", icon: ICON.passport, area: "documents", ready: false },
-      { label: "Document intake", href: "/intake", icon: ICON.scan, area: "documents", ready: false },
+      { label: "Documents", href: "/documents", icon: ICON.passport, area: "documents", ready: true },
+      { label: "Document intake", href: "/intake", icon: ICON.scan, area: "documents", ready: true },
     ],
   },
   {

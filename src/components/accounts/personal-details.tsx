@@ -71,7 +71,7 @@ export function PersonalDetails({ p, upcomingTrips }: { p: PassengerDetail; upco
         <form action={action} className="flex flex-col gap-3" noValidate>
           <FormMessage state={state.saved ? {} : state} />
           <Field label="Email" name="email" type="email" state={state} defaultValue={p.email} maxLength={254} autoComplete="off" />
-          <Field label="Phone" name="phone" type="tel" state={state} defaultValue={p.phone} maxLength={20} autoComplete="off" hint="With the country code, for example +233 24 410 2271." />
+          <Field label="Phone" name="phone" type="tel" state={state} defaultValue={p.phone} required maxLength={20} autoComplete="off" hint="With the country code, for example +233 24 410 2271." />
           <div className="flex flex-col gap-2.5 border-t border-line-soft pt-3">
             <span className="text-xs leading-normal text-muted">
               Name, date of birth, sex and nationality come from the verified travel document. To change them, upload a new document.

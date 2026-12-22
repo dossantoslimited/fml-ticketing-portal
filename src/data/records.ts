@@ -12,7 +12,7 @@ import type { TripRow } from "./views";
 /**
  * Loads the raw records every screen is built from. Each loader checks the signed-in role on the
  * server first; the queries then run as that staff member, so row-level security applies too.
- * Document numbers are never selected.
+ * Full document numbers are never selected; only the masked copy (for example G38•••75).
  *
  * Data volumes are still small, so whole tables are loaded and filtered in memory.
  * When the agency has thousands of passengers, move the filters and paging into SQL.
@@ -45,11 +45,22 @@ export interface ClientRecord {
   createdAt: string;
 }
 
+// A travel document with the details the Documents screens show.
+export interface DocumentRecord extends TravelDocument {
+  numberMasked?: string;
+  nameOnDocument?: string;
+  issuedOn?: string;
+  supersededAt?: string;
+}
+
 // Everything loaded for one request.
 export interface Records {
   clients: ClientRecord[];
   passengers: PassengerRecord[];
-  documents: TravelDocument[];
+  /** Current documents only. Readiness and alerts use these. */
+  documents: DocumentRecord[];
+  /** Documents replaced by a newer one of the same type, kept for the record. */
+  superseded: DocumentRecord[];
   trips: Trip[];
 }
 
@@ -85,6 +96,10 @@ const documentRow = z.object({
   verification: z.enum(["unverified", "verified", "rejected"]),
   uploaded_at: z.string(),
   verified_at: z.string().nullable(),
+  number_masked: z.string().nullable(),
+  name_on_document: z.string().nullable(),
+  issued_on: z.string().nullable(),
+  superseded_at: z.string().nullable(),
 });
 const tripRow = z.object({
   id: z.string(),
@@ -102,7 +117,7 @@ const tripRow = z.object({
 // Columns to read. Kept next to the shapes above so the two stay in step.
 const CLIENT_COLUMNS = "id, name, coordinator_name, coordinator_role, coordinator_email, coordinator_phone, created_at";
 const PASSENGER_COLUMNS = "id, account_type, client_id, full_name, date_of_birth, sex, nationality, email, phone, created_at, closed_at, closed_reason";
-const DOCUMENT_COLUMNS = "id, passenger_id, type, expires_on, verification, uploaded_at, verified_at";
+const DOCUMENT_COLUMNS = "id, passenger_id, type, expires_on, verification, uploaded_at, verified_at, number_masked, name_on_document, issued_on, superseded_at";
 const TRIP_COLUMNS = "id, passenger_id, route, flight, departs_at, arrives_at, domestic, status, name_match, ticket_name";
 
 // Turns a Supabase result into checked rows, or a clear error.
@@ -146,6 +161,19 @@ export const loadRecords = cache(async (area: Area): Promise<{ data: Records; to
     createdAt: r.created_at,
   }));
   const clientName = new Map(clients.map((x) => [x.id, x.name]));
+  const documents: DocumentRecord[] = unwrap("documents", d, documentRow).map((r) => ({
+    id: r.id,
+    passengerId: r.passenger_id,
+    type: r.type,
+    expiresOn: opt(r.expires_on),
+    verification: r.verification,
+    uploadedAt: r.uploaded_at,
+    verifiedAt: opt(r.verified_at),
+    numberMasked: opt(r.number_masked),
+    nameOnDocument: opt(r.name_on_document),
+    issuedOn: opt(r.issued_on),
+    supersededAt: opt(r.superseded_at),
+  }));
 
   return {
     today,
@@ -167,15 +195,8 @@ export const loadRecords = cache(async (area: Area): Promise<{ data: Records; to
         closedAt: opt(r.closed_at),
         closedReason: opt(r.closed_reason),
       })),
-      documents: unwrap("documents", d, documentRow).map((r) => ({
-        id: r.id,
-        passengerId: r.passenger_id,
-        type: r.type,
-        expiresOn: opt(r.expires_on),
-        verification: r.verification,
-        uploadedAt: r.uploaded_at,
-        verifiedAt: opt(r.verified_at),
-      })),
+      documents: documents.filter((x) => !x.supersededAt),
+      superseded: documents.filter((x) => x.supersededAt),
       trips: unwrap("trips", t, tripRow).map((r) => ({
         id: r.id,
         passengerId: r.passenger_id,

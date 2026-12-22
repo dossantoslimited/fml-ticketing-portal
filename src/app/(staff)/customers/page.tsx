@@ -21,8 +21,7 @@ export default function CustomersPage({ searchParams }: PageProps<"/customers">)
           <p className="text-[13px] text-muted">Upload the customer’s passport or Ghana Card to create their record, or enter the details manually.</p>
         </div>
         <div className="grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr))]">
-          {/* Upload arrives with the Documents screens. */}
-          <BigOption title="Upload document" sub="Arrives with the Documents screens" icon="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12" />
+          <BigOption href="/intake?customer=new" title="Upload document" sub="Read the details from a passport or Ghana Card photo" icon="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12" />
           <BigOption href="/customers/new" title="Enter details manually" sub="When the customer has no document with them" icon="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" />
         </div>
       </Card>

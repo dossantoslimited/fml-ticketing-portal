@@ -12,6 +12,11 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
 
+  // Document uploads: up to 10 MB per file, and a Ghana Card has two files.
+  experimental: {
+    serverActions: { bodySizeLimit: "21mb" },
+  },
+
   // Security headers sent with every page.
   async headers() {
     return [

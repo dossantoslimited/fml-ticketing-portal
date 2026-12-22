@@ -1,6 +1,7 @@
+import Link from "next/link";
 import type { ReactNode } from "react";
 import { ReadinessPill } from "@/components/readiness/readiness-pill";
-import { Card, CardHeader, Chip, TableWrap, rowTh, td, th } from "@/components/ui/primitives";
+import { ButtonLink, Card, CardHeader, Chip, TableWrap, rowTh, td, th } from "@/components/ui/primitives";
 import type { PassengerDetail } from "@/data/account-views";
 import type { TripRow } from "@/data/views";
 import { DOCUMENT_STATUS_LABEL } from "@/domain/documents";
@@ -33,10 +34,15 @@ export function PassengerProfile({ p }: { p: PassengerDetail }) {
             </span>
           </div>
         </div>
-        {/* Upload and new trip arrive with the Documents and Trips screens. */}
         <div className="flex flex-wrap gap-2">
-          <ComingSoon label="Upload document" />
-          <ComingSoon label="New trip" primary />
+          {p.closed ? <ComingSoon label="Upload document" /> : <ButtonLink href={`/intake?passenger=${p.id}`}>Upload document</ButtonLink>}
+          {p.closed ? (
+            <ComingSoon label="New trip" primary />
+          ) : (
+            <ButtonLink href={`/trips?new=1&passenger=${p.id}&from=profile`} variant="primary">
+              New trip
+            </ButtonLink>
+          )}
         </div>
       </header>
 
@@ -63,12 +69,12 @@ export function PassengerProfile({ p }: { p: PassengerDetail }) {
   );
 }
 
-/** A button for a feature that is not built yet: visible, but clearly unavailable. */
+/** A button that cannot be used here (for example on a closed profile): visible, but clearly unavailable. */
 export function ComingSoon({ label, primary }: { label: string; primary?: boolean }) {
   return (
     <span
       aria-disabled="true"
-      title="Arrives with a later screen"
+      title="Not available for a closed profile"
       className={cn(
         "inline-flex min-h-10 cursor-not-allowed items-center rounded-lg border px-3.5 text-sm font-semibold opacity-50",
         primary ? "border-action bg-action text-white" : "border-field bg-white text-body",
@@ -100,6 +106,9 @@ function TripCard({ trip, name }: { trip: TripRow; name: string }) {
         {trip.domestic ? ". Domestic" : ""}
       </div>
       {validity ? <div className={cn("rounded-lg px-2.5 py-2 text-[13px]", tone)}>{validity.note}</div> : null}
+      <Link href={`/trips/${trip.id}?from=profile`} className="self-start text-[13px] font-semibold" aria-label={`Change or cancel trip ${trip.route}`}>
+        Change or cancel
+      </Link>
     </div>
   );
 }

@@ -135,6 +135,10 @@ The screens need to know the address of your Supabase project and its keys.
 
 5. Click **New query** again and do the same with the second file, `supabase/migrations/20261217000002_auth_helpers.sql`. The order matters: always run the files in number order.
    Then do the same with `supabase/migrations/20261221000001_clients_passengers.sql` (clients and passengers). Supabase may warn about "destructive operations": that is expected, click **Run query**.
+   Then `supabase/migrations/20261221000002_documents.sql` (documents, and the private file storage for passport photos).
+   Then `supabase/migrations/20261221000003_trips.sql` (adding trips).
+   Then `supabase/migrations/20261222000001_trip_changes.sql` (changing and cancelling trips).
+   Then `supabase/migrations/20261222000002_passenger_phone.sql` (phone number required for new passengers).
 6. **Skip `supabase/seed.sql`.** It adds pretend passengers and trips, and the system should start empty.
 
 **Check:** open **Table Editor** in the left menu. You should see tables such as `passengers`, `trips`, `travel_documents`, `staff_profiles` and `activity_log`.

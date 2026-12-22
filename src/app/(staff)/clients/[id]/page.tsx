@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
 import { BackLink, Breadcrumb, DocStatusChip, inputClass } from "@/components/accounts/account-ui";
 import { CoordinatorCard } from "@/components/accounts/coordinator-card";
-import { ComingSoon, Empty } from "@/components/accounts/passenger-profile";
+import { Empty } from "@/components/accounts/passenger-profile";
 import { PassengerTable } from "@/components/accounts/passenger-table";
 import { TableSkeleton } from "@/components/trips/trip-table";
 import { ReadinessPill } from "@/components/readiness/readiness-pill";
@@ -55,7 +55,7 @@ async function ClientContent({ params, searchParams }: Pick<PageProps<"/clients/
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
-          <ComingSoon label="Upload document" />
+          <ButtonLink href="/intake">Upload document</ButtonLink>
           <ButtonLink href={`${base}/passengers/new`} variant="primary">
             <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round">
               <path d="M12 5v14M5 12h14" />

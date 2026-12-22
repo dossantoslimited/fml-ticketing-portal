@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { ReadinessPill } from "@/components/readiness/readiness-pill";
 import { Skeleton, TableWrap, rowTh, td, th } from "@/components/ui/primitives";
 import type { TripRow } from "@/data/views";
@@ -68,6 +69,11 @@ export function TripsTable({ rows }: { rows: TripRow[] }) {
               <div className="flex flex-col gap-0.5">
                 <strong className="font-semibold">{r.route}</strong>
                 <span className="text-xs text-muted">{r.flight}</span>
+                {r.status === "booked" ? (
+                  <Link href={`/trips/${r.id}`} className="text-xs font-semibold" aria-label={`Change or cancel trip ${r.route} for ${r.passengerName}`}>
+                    Change or cancel
+                  </Link>
+                ) : null}
               </div>
             </td>
             <td className={td}>{formatDateTime(r.departsAt)}</td>

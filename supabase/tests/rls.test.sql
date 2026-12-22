@@ -2,7 +2,7 @@
 -- Each block switches to a role and a fake JWT, then checks what that person can see or change.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(22);
+select plan(39);
 
 -- Three staff users and one non-staff user.
 insert into auth.users (id, email) values
@@ -29,7 +29,8 @@ select throws_ok('select * from public.passengers', '42501', null, 'anon cannot 
 set local role authenticated;
 select pg_temp.as_user('22222222-2222-4222-8222-222222222222', 'aal2');
 select is((select count(*) from public.passengers)::int, 1, 'verified staff read passengers');
-select lives_ok($$insert into public.passengers (account_type, full_name) values ('customer', 'New Customer')$$, 'verified staff add a customer');
+select throws_ok($$insert into public.passengers (account_type, full_name) values ('customer', 'No Phone')$$, '42501', null, 'a new passenger needs a phone number');
+select lives_ok($$insert into public.passengers (account_type, full_name, phone) values ('customer', 'New Customer', '+233 24 000 0000')$$, 'verified staff add a customer');
 select lives_ok($$insert into public.clients (name, coordinator_name) values ('Test Client Ltd', 'Test Coordinator')$$, 'verified staff register a client');
 select throws_ok($$update public.passengers set full_name = 'Changed' where full_name = 'Test Passenger'$$, '42501', null, 'names cannot be edited');
 select throws_ok($$delete from public.passengers$$, '42501', null, 'passengers cannot be deleted');
@@ -37,6 +38,25 @@ select lives_ok($$update public.passengers set closed_at = now(), closed_reason 
 select throws_ok($$update public.passengers set closed_at = null, closed_reason = null where full_name = 'New Customer'$$, '42501', null, 'staff cannot reopen a profile');
 select is((select count(*) from public.activity_log)::int, 0, 'staff cannot read the activity log');
 select throws_ok('select document_number from public.travel_documents', '42501', null, 'document numbers are not selectable');
+select lives_ok($$insert into public.travel_documents (passenger_id, type, document_number, expires_on, verification)
+  select id, 'passport', 'G1207746', '2030-01-01', 'verified' from public.passengers where full_name = 'Test Passenger'$$, 'staff add a verified passport');
+select is((select verified_by from public.travel_documents where number_masked = 'G12•••46'), '22222222-2222-4222-8222-222222222222'::uuid, 'the database records who verified it');
+select lives_ok($$insert into public.travel_documents (passenger_id, type, document_number, expires_on, verification)
+  select id, 'passport', 'G3810275', '2036-11-02', 'verified' from public.passengers where full_name = 'Test Passenger'$$, 'staff add a renewed passport');
+select is((select count(*) from public.travel_documents where superseded_at is not null)::int, 1, 'the renewed passport supersedes the old one');
+select is(public.document_number_holder('passport', 'g3810275'), (select id from public.passengers where full_name = 'Test Passenger'), 'staff can check who holds a number');
+select throws_ok($$update public.travel_documents set expires_on = '2040-01-01'$$, '42501', null, 'documents cannot be edited');
+select lives_ok($$insert into public.trips (passenger_id, route, flight, departs_at, arrives_at, ticket_name)
+  select id, 'ACC → JNB', 'SA 53', '2027-01-10 13:20+00', '2027-01-10 22:00+00', 'Test Passenger' from public.passengers where full_name = 'Test Passenger'$$, 'staff add a trip');
+select is((select name_match::text from public.trips where flight = 'SA 53'), 'not_checked', 'no document name yet, so the name is not checked');
+select throws_ok($$insert into public.trips (passenger_id, route, flight, departs_at, arrives_at)
+  select id, 'ACC → LHR', 'BA 78', '2027-01-10 13:20+00', '2027-01-10 22:00+00' from public.passengers where full_name = 'New Customer'$$, '42501', null, 'no trips for closed profiles');
+select lives_ok($$update public.trips set flight = 'SA 55' where flight = 'SA 53'$$, 'staff change a booked trip');
+select throws_ok($$update public.trips set status = 'cancelled' where flight = 'SA 55'$$, '23514', null, 'a cancellation needs a reason');
+select lives_ok($$update public.trips set status = 'cancelled', cancel_reason = 'rebooked' where flight = 'SA 55'$$, 'staff cancel a trip with a reason');
+select is((select count(*) from public.trips where flight = 'SA 55' and cancelled_at is not null)::int, 1, 'the cancellation date is recorded');
+select is((with changed as (update public.trips set status = 'booked', cancel_reason = null where flight = 'SA 55' returning 1) select count(*) from changed)::int, 0, 'a cancelled trip cannot be booked again');
+select throws_ok($$delete from public.trips$$, '42501', null, 'trips cannot be deleted');
 
 -- Staff before two-step verification: no travel data.
 select pg_temp.as_user('22222222-2222-4222-8222-222222222222', 'aal1');
@@ -48,6 +68,7 @@ select pg_temp.as_user('33333333-3333-4333-8333-333333333333', 'aal2');
 select is((select count(*) from public.passengers)::int, 0, 'IT reads no passengers');
 select is((select count(*) from public.trips)::int, 0, 'IT reads no trips');
 select throws_ok($$insert into public.clients (name) values ('IT Client')$$, '42501', null, 'IT cannot register clients');
+select throws_ok($$insert into public.travel_documents (passenger_id, type, verification) values (gen_random_uuid(), 'passport', 'unverified')$$, '42501', null, 'IT cannot add documents');
 
 -- Signed-in non-staff: nothing.
 select pg_temp.as_user('44444444-4444-4444-8444-444444444444', 'aal2');

@@ -9,6 +9,8 @@ const eslintConfig = defineConfig([
   globalIgnores([
     // Default ignores of eslint-config-next:
     ".next/**",
+    // Document-reading engine copied from node_modules (scripts/copy-ocr-assets.mjs).
+    "public/ocr/**",
     "out/**",
     "build/**",
     "next-env.d.ts",

@@ -1,8 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
+import { NewTripForm } from "@/components/trips/new-trip-form";
 import { TableSkeleton, TripsTable } from "@/components/trips/trip-table";
-import { Card, PageHeader } from "@/components/ui/primitives";
+import { ButtonLink, Card, PageHeader, Skeleton } from "@/components/ui/primitives";
+import { isId } from "@/data/accounts";
+import { tripChoices } from "@/data/trips";
 import { isTripView, listTrips } from "@/data/repository";
 import { TRIP_VIEWS, type TripView } from "@/data/views";
 import { cn } from "@/lib/format";
@@ -19,10 +22,21 @@ const EMPTY: Record<TripView, string> = {
 };
 
 // Trips: filter buttons and the matching trips. The filter comes from ?view= in the address.
+// ?new=1 opens the New trip form; &passenger=<id> starts it with that person chosen.
 export default function TripsPage({ searchParams }: PageProps<"/trips">) {
   return (
     <>
-      <PageHeader title="Trips" />
+      <PageHeader
+        title="Trips"
+        actions={
+          <ButtonLink href="/trips?new=1" variant="primary">
+            New trip
+          </ButtonLink>
+        }
+      />
+      <Suspense fallback={null}>
+        <NewTrip searchParams={searchParams} />
+      </Suspense>
       <Suspense fallback={<TripsSkeleton />}>
         <TripsContent searchParams={searchParams} />
       </Suspense>
@@ -63,6 +77,31 @@ async function TripsContent({ searchParams }: { searchParams: PageProps<"/trips"
         {rows.length ? <TripsTable rows={rows} /> : <p className="p-6 text-center text-muted">{EMPTY[view]}</p>}
       </Card>
     </>
+  );
+}
+
+// The New trip form, when the address asks for it.
+async function NewTrip({ searchParams }: { searchParams: PageProps<"/trips">["searchParams"] }) {
+  const sp = await searchParams;
+  if (sp.new !== "1") return null;
+  const passenger = isId(sp.passenger) ? sp.passenger : undefined;
+  const fromProfile = passenger !== undefined && sp.from === "profile";
+  return (
+    <Suspense fallback={<Card className="p-5"><Skeleton className="w-1/3" /></Card>}>
+      <NewTripLoaded passenger={passenger} fromProfile={fromProfile} />
+    </Suspense>
+  );
+}
+
+async function NewTripLoaded({ passenger, fromProfile }: { passenger?: string; fromProfile: boolean }) {
+  const choices = await tripChoices();
+  return (
+    <NewTripForm
+      choices={choices}
+      initialPassengerId={passenger}
+      returnTo={fromProfile ? "profile" : "trips"}
+      cancelHref={fromProfile && passenger ? `/passengers/${passenger}` : "/trips"}
+    />
   );
 }
 

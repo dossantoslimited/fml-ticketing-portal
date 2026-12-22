@@ -127,6 +127,7 @@ export async function addPassenger(_previous: AccountFormState, form: FormData):
 
   // Name, date of birth, sex and nationality are copied exactly from the travel document.
   const fields = contactErrors(email, phone);
+  if (!phone) fields.phone = "Enter a phone number with its country code, for example +233 24 410 2271.";
   if (fullName.length < 2 || fullName.length > 160) fields.fullName = "Enter the full name exactly as on the travel document.";
   if (!isValidBirthDate(dateOfBirth, toDateOnly(new Date().toISOString()))) fields.dateOfBirth = "Enter a date of birth in the past.";
   if (!["F", "M", "X"].includes(sex)) fields.sex = "Choose the sex shown on the document.";
@@ -144,7 +145,7 @@ export async function addPassenger(_previous: AccountFormState, form: FormData):
       sex,
       nationality,
       email: email || null,
-      phone: phone ? tidyPhone(phone) : null,
+      phone: tidyPhone(phone),
     })
     .select("id")
     .single();
@@ -164,12 +165,13 @@ export async function updatePassengerContact(passengerId: string, _previous: Acc
   if (!id.safeParse(passengerId).success) return { error: "This profile could not be found." };
   const values = valuesOf(form, ["email", "phone"]);
   const fields = contactErrors(values.email, values.phone);
+  if (!values.phone) fields.phone = "Enter a phone number with its country code, for example +233 24 410 2271.";
   if (Object.keys(fields).length) return { fields, values };
 
   const supabase = await createUserClient();
   const { data, error } = await supabase
     .from("passengers")
-    .update({ email: values.email || null, phone: values.phone ? tidyPhone(values.phone) : null })
+    .update({ email: values.email || null, phone: tidyPhone(values.phone) })
     .eq("id", passengerId)
     .select("id");
   if (error) return { ...saveFailed("updatePassengerContact", error), values };

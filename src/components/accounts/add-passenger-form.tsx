@@ -60,7 +60,7 @@ export function AddPassengerForm({ client, cancelHref }: { client?: { id: string
         </div>
         <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
           <Field label="Email (optional)" name="email" type="email" state={state} maxLength={254} autoComplete="off" />
-          <Field label="Phone (optional)" name="phone" type="tel" state={state} maxLength={20} placeholder="+233" autoComplete="off" />
+          <Field label="Phone" name="phone" type="tel" state={state} required maxLength={20} placeholder="+233" autoComplete="off" hint="With the country code, for example +233 24 410 2271." />
         </div>
         <div className="flex justify-end gap-2">
           <Link href={cancelHref} className={cancelButtonClass}>

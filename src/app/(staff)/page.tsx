@@ -74,7 +74,7 @@ async function DashboardContent() {
       {/* Summary tiles. */}
       <section aria-label="Summary" className="grid grid-cols-[repeat(auto-fit,minmax(190px,1fr))] gap-3">
         <Kpi label="Passengers on file" value={d.passengersOnFile.total} href="/passengers"
-          sub={`${n(d.passengersOnFile.clientPassengers, "client passenger", "client passengers")}, ${n(d.passengersOnFile.customers, "customer", "customers")}`}
+          sub={`${n(d.passengersOnFile.clientPassengers, "passenger", "passengers")}, ${n(d.passengersOnFile.customers, "customer", "customers")}`}
           icon={ico("M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75")} />
         <Kpi label="Expired documents" value={d.expired.total} href="/documents" tone="bad"
           sub={`${n(d.expired.passports, "passport", "passports")}, ${n(d.expired.ghanaCards, "Ghana Card", "Ghana Cards")}`}
