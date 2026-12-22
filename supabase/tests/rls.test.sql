@@ -2,7 +2,7 @@
 -- Each block switches to a role and a fake JWT, then checks what that person can see or change.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(46);
+select plan(50);
 
 -- Three staff users and one non-staff user.
 insert into auth.users (id, email) values
@@ -37,6 +37,7 @@ select throws_ok($$delete from public.passengers$$, '42501', null, 'passengers c
 select lives_ok($$update public.passengers set closed_at = now(), closed_reason = 'other' where full_name = 'New Customer'$$, 'staff close a profile');
 select throws_ok($$update public.passengers set closed_at = null, closed_reason = null where full_name = 'New Customer'$$, '42501', null, 'staff cannot reopen a profile');
 select is((select count(*) from public.activity_log)::int, 0, 'staff cannot read the activity log');
+select throws_ok($$select public.delete_passenger(gen_random_uuid())$$, 'P0002', null, 'Staff may delete passengers (an unknown id is reported)');
 select throws_ok('select document_number from public.travel_documents', '42501', null, 'document numbers are not selectable');
 select lives_ok($$insert into public.travel_documents (passenger_id, type, document_number, expires_on, verification)
   select id, 'passport', 'G1207746', '2030-01-01', 'verified' from public.passengers where full_name = 'Test Passenger'$$, 'staff add a verified passport');
@@ -72,6 +73,7 @@ select is((select count(*) from public.staff_profiles)::int, 3, 'IT reads all st
 select is((select count(*) from public.activity_log)::int, 1, 'IT reads the activity log');
 update public.agency_settings set idle_minutes = 60;
 select is((select idle_minutes from public.agency_settings)::int, 30, 'IT cannot change agency settings');
+select throws_ok($$select public.delete_passenger(gen_random_uuid())$$, '42501', null, 'IT cannot delete passengers');
 select lives_ok($$update public.staff_profiles set phone = '+233 24 000 0000' where user_id = auth.uid()$$, 'IT edits their own phone');
 select throws_ok($$update public.staff_profiles set role = 'staff_admin'$$, '42501', null, 'IT cannot change staff profiles from the browser');
 select throws_ok($$insert into public.travel_documents (passenger_id, type, verification) values (gen_random_uuid(), 'passport', 'unverified')$$, '42501', null, 'IT cannot add documents');
@@ -84,6 +86,8 @@ select is((select count(*) from public.passengers)::int, 0, 'non-staff reads no 
 select pg_temp.as_user('11111111-1111-4111-8111-111111111111', 'aal2');
 select is((select count(*) from public.activity_log)::int, 0, 'Staff Admin cannot read the activity log');
 select lives_ok($$update public.agency_settings set idle_minutes = 20$$, 'Staff Admin changes agency settings');
+select lives_ok($$select public.delete_passenger((select id from public.passengers where full_name = 'Test Passenger'))$$, 'Staff Admin deletes a passenger');
+select is((select count(*) from public.passengers where full_name = 'Test Passenger')::int, 0, 'the deleted passenger is gone');
 select throws_ok($$update public.agency_settings set idle_minutes = 99$$, '23514', null, 'agency settings stay within their limits');
 select is((select count(*) from public.staff_profiles)::int, 3, 'Staff Admin reads all staff profiles');
 select lives_ok($$update public.passengers set closed_at = null, closed_reason = null where full_name = 'New Customer'$$, 'Staff Admin reopens a profile');

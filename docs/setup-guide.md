@@ -142,6 +142,7 @@ The screens need to know the address of your Supabase project and its keys.
    Then `supabase/migrations/20261222000003_staff_access.sql` (Staff Admins and IT manage staff accounts).
    Then `supabase/migrations/20261222000004_activity_log_it_only.sql` (only IT can read the activity log).
    Then `supabase/migrations/20261222000005_settings.sql` (Settings: document rules, sign-in security, staff phone numbers).
+   Then `supabase/migrations/20261222000006_delete_and_files.sql` (open stored files; Staff Admins delete documents and passengers).
 6. **Skip `supabase/seed.sql`.** It adds pretend passengers and trips, and the system should start empty.
 
 **Check:** open **Table Editor** in the left menu. You should see tables such as `passengers`, `trips`, `travel_documents`, `staff_profiles` and `activity_log`.

@@ -129,13 +129,18 @@ async function DocumentsContent({ searchParams }: { searchParams: PageProps<"/do
                     <Chip tone={STATUS_TONE[r.status]}>{r.status === "superseded" ? "Superseded" : DOCUMENT_STATUS_LABEL[r.status]}</Chip>
                   </td>
                   <td className={td}>
-                    {r.status === "superseded" ? (
-                      <span className="text-[13px] text-muted">Replaced {r.supersededAt ? formatDate(r.supersededAt) : ""}</span>
-                    ) : r.status === "valid" ? null : (
-                      <Link href={`/intake?passenger=${r.passengerId}`} className="text-[13px] font-semibold">
-                        Upload new
-                      </Link>
-                    )}
+                    <span className="flex flex-col gap-1">
+                      <a href={`/documents/${r.id}/file`} target="_blank" rel="noopener noreferrer" className="text-[13px] font-semibold" aria-label={`Open ${r.holder}'s ${DOCUMENT_TYPE_LABEL[r.type]} file (opens in a new tab)`}>
+                        Open file
+                      </a>
+                      {r.status === "superseded" ? (
+                        <span className="text-[13px] text-muted">Replaced {r.supersededAt ? formatDate(r.supersededAt) : ""}</span>
+                      ) : r.status === "valid" ? null : (
+                        <Link href={`/intake?passenger=${r.passengerId}`} className="text-[13px] font-semibold">
+                          Upload new
+                        </Link>
+                      )}
+                    </span>
                   </td>
                 </tr>
               ))}

@@ -42,7 +42,7 @@ New to this? Follow the plain-language, step-by-step version instead: [docs/setu
 
    On first sign-in they choose their own password, and set up Microsoft Authenticator. Further staff are added in the app: **Staff and access → Add staff** (Staff Admin or IT).
 
-To undo, run the files in `supabase/rollback/` newest first (`20261222000005…`, `20261222000004…`, `20261222000003…`, `20261222000002…`, `20261222000001…`, `20261221000003…`, `20261221000002…`, `20261221000001…`, then `20261217000002…`, then `20261217000001…`). The core rollback deletes all data in these tables.
+To undo, run the files in `supabase/rollback/` newest first (`20261222000006…`, `20261222000005…`, `20261222000004…`, `20261222000003…`, `20261222000002…`, `20261222000001…`, `20261221000003…`, `20261221000002…`, `20261221000001…`, then `20261217000002…`, then `20261217000001…`). The core rollback deletes all data in these tables.
 
 Database access tests (`supabase/tests/rls.test.sql`) run with `npx supabase test db`, which needs Docker or a linked project.
 

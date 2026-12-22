@@ -159,7 +159,7 @@ export async function listCustomers(q: string, page: number): Promise<PassengerP
 /** One passenger or customer's profile. Null when the id does not exist. */
 export const getPassenger = cache(async (id: string): Promise<PassengerDetail | null> => {
   if (!isId(id)) return null;
-  const { data, today } = await loadRecords("accounts");
+  const { data, today, staff } = await loadRecords("accounts");
   const p = data.passengers.find((x) => x.id === id);
   if (!p) return null;
 
@@ -182,5 +182,7 @@ export const getPassenger = cache(async (id: string): Promise<PassengerDetail | 
       .filter((d) => d.passengerId === id)
       .sort((a, b) => b.uploadedAt.localeCompare(a.uploadedAt))
       .map((d) => ({ id: d.id, type: DOCUMENT_TYPE_LABEL[d.type], uploadedAt: d.uploadedAt, expiresOn: d.expiresOn, status: documentStatus(d, today, data.rules) })),
+    isStaffAdmin: staff.role === "staff_admin",
+    canDelete: staff.role === "staff_admin" || staff.role === "staff",
   };
 });

@@ -70,6 +70,10 @@ export interface PassengerDetail {
   upcoming: TripRow[];
   history: TripRow[];
   documents: DocumentRow[];
+  /** The viewer is a Staff Admin: they may reopen a closed profile. */
+  isStaffAdmin: boolean;
+  /** The viewer may delete the profile and its documents (Staff Admin and Staff). */
+  canDelete: boolean;
 }
 
 // Search and paging for the passenger and customer lists.

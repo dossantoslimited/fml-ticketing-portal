@@ -7,6 +7,7 @@ import type { TripRow } from "@/data/views";
 import { DOCUMENT_STATUS_LABEL } from "@/domain/documents";
 import { cn, formatDate, formatDateTime, formatTime } from "@/lib/format";
 import { BackLink, Breadcrumb, ProfileChip } from "./account-ui";
+import { DeleteDocumentButton, DeletePassengerButton, ReopenButton } from "./delete-controls";
 import { PersonalDetails } from "./personal-details";
 
 /**
@@ -34,7 +35,11 @@ export function PassengerProfile({ p }: { p: PassengerDetail }) {
             </span>
           </div>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-start gap-2">
+          {p.canDelete ? (
+            <DeletePassengerButton passengerId={p.id} name={p.fullName} documents={p.documents.length} trips={p.upcoming.length + p.history.length} backTo={back.href} />
+          ) : null}
+          {p.closed && p.isStaffAdmin ? <ReopenButton passengerId={p.id} /> : null}
           {p.closed ? <ComingSoon label="Upload document" /> : <ButtonLink href={`/intake?passenger=${p.id}`}>Upload document</ButtonLink>}
           {p.closed ? (
             <ComingSoon label="New trip" primary />
@@ -56,7 +61,7 @@ export function PassengerProfile({ p }: { p: PassengerDetail }) {
         </Card>
       </div>
 
-      <Documents rows={p.documents} />
+      <Documents rows={p.documents} passengerId={p.id} canDelete={p.canDelete} />
 
       <div className="grid items-start gap-5 [grid-template-columns:repeat(auto-fit,minmax(min(420px,100%),1fr))]">
         <TripHistory rows={p.history} showClient={Boolean(p.client)} />
@@ -117,7 +122,7 @@ function TripCard({ trip, name }: { trip: TripRow; name: string }) {
 const DOC_TONE = { valid: "ok", expiring_soon: "warn", expired: "bad", not_verified: "na" } as const;
 
 /** Travel documents on file. Numbers are not shown here; they stay locked away in the database. */
-function Documents({ rows }: { rows: PassengerDetail["documents"] }) {
+function Documents({ rows, passengerId, canDelete }: { rows: PassengerDetail["documents"]; passengerId: string; canDelete: boolean }) {
   return (
     <Card className="flex flex-col">
       <CardHeader title="Travel documents">
@@ -127,10 +132,13 @@ function Documents({ rows }: { rows: PassengerDetail["documents"] }) {
         <TableWrap label="Travel documents">
           <thead>
             <tr>
-              <th scope="col" className={cn(th, "w-[25%]")}>Type</th>
-              <th scope="col" className={cn(th, "w-[25%]")}>Uploaded</th>
-              <th scope="col" className={cn(th, "w-[25%]")}>Expires</th>
-              <th scope="col" className={cn(th, "w-[25%]")}>Status</th>
+              <th scope="col" className={cn(th, "w-[22%]")}>Type</th>
+              <th scope="col" className={cn(th, "w-[22%]")}>Uploaded</th>
+              <th scope="col" className={cn(th, "w-[22%]")}>Expires</th>
+              <th scope="col" className={cn(th, "w-[18%]")}>Status</th>
+              <th scope="col" className={th}>
+                <span className="sr-only">File and actions</span>
+              </th>
             </tr>
           </thead>
           <tbody>
@@ -141,6 +149,14 @@ function Documents({ rows }: { rows: PassengerDetail["documents"] }) {
                 <td className={cn(td, !d.expiresOn && "text-muted")}>{d.expiresOn ? formatDate(d.expiresOn) : "Not read yet"}</td>
                 <td className={td}>
                   <Chip tone={DOC_TONE[d.status]}>{DOCUMENT_STATUS_LABEL[d.status]}</Chip>
+                </td>
+                <td className={cn(td, "whitespace-nowrap text-right")}>
+                  <span className="inline-flex items-center gap-2">
+                    <a href={`/documents/${d.id}/file`} target="_blank" rel="noopener noreferrer" className="text-[13px] font-semibold" aria-label={`Open the ${d.type} file (opens in a new tab)`}>
+                      Open file
+                    </a>
+                    {canDelete ? <DeleteDocumentButton documentId={d.id} passengerId={passengerId} label={d.type} /> : null}
+                  </span>
                 </td>
               </tr>
             ))}

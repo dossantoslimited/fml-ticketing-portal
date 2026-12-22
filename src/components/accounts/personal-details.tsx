@@ -93,7 +93,7 @@ export function PersonalDetails({ p, upcomingTrips }: { p: PassengerDetail; upco
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line-soft pt-3">
           {p.closed ? (
             <span className="text-xs text-muted">
-              Closed on {formatDate(p.closed.at)}. Reason: {CLOSE_REASON_LABEL[p.closed.reason]}. A Staff Admin can reopen it.
+              Closed on {formatDate(p.closed.at)}. Reason: {CLOSE_REASON_LABEL[p.closed.reason]}. A Staff Admin can reopen it with Reopen profile at the top of this page.
             </span>
           ) : (
             <>
