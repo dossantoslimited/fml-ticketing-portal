@@ -1,3 +1,4 @@
+import { DEFAULT_RULES, type AgencyRules } from "./rules";
 import type { Passenger, TravelDocument, Trip } from "./types";
 
 /**
@@ -28,8 +29,8 @@ export interface Readiness {
   summary: string;
 }
 
-/** Agency policy, editable in Settings in a later slice. */
-export const PASSPORT_MIN_VALIDITY_MONTHS = 6;
+/** Agency policy default. Staff Admins change it in Settings → Document rules. */
+export const PASSPORT_MIN_VALIDITY_MONTHS = DEFAULT_RULES.passportMinMonths;
 /** "Warning" in the design system: the rule is met with less than this many months to spare. */
 export const PASSPORT_WARNING_MARGIN_MONTHS = 1;
 
@@ -128,7 +129,7 @@ function documentCheck(trip: Trip, doc: TravelDocument | undefined): ReadinessCh
 }
 
 // Check 2: will the document still be valid long enough?
-function validityCheck(trip: Trip, doc: TravelDocument | undefined): ReadinessCheck {
+function validityCheck(trip: Trip, doc: TravelDocument | undefined, minMonths: number): ReadinessCheck {
   const name = trip.domestic ? "Valid on travel date" : "Validity at departure";
   if (!doc || doc.verification !== "verified" || !doc.expiresOn) {
     return { id: "validity", name, result: "pending", note: "Checked once the document is verified." };
@@ -149,12 +150,12 @@ function validityCheck(trip: Trip, doc: TravelDocument | undefined): ReadinessCh
         };
   }
 
-  // International trips: the passport needs 6 months left at departure, with a 1-month warning margin.
+  // International trips: the passport needs the minimum months left at departure, with a 1-month warning margin.
   const departure = toDateOnly(trip.departsAt);
   const left = formatSpan(monthsAndDaysBetween(departure, expiry));
-  const minimum = addMonths(departure, PASSPORT_MIN_VALIDITY_MONTHS);
-  const comfortable = addMonths(departure, PASSPORT_MIN_VALIDITY_MONTHS + PASSPORT_WARNING_MARGIN_MONTHS);
-  const required = `${PASSPORT_MIN_VALIDITY_MONTHS} months are required`;
+  const minimum = addMonths(departure, minMonths);
+  const comfortable = addMonths(departure, minMonths + PASSPORT_WARNING_MARGIN_MONTHS);
+  const required = `${minMonths} month${minMonths === 1 ? " is" : "s are"} required`;
 
   // Below the minimum: fail.
   if (expiry < minimum) {
@@ -202,9 +203,9 @@ function nameCheck(trip: Trip, passenger: Passenger, doc: TravelDocument | undef
 }
 
 // Runs all three checks for one trip.
-export function assessTrip(trip: Trip, passenger: Passenger, documents: TravelDocument[]): ReadinessCheck[] {
+export function assessTrip(trip: Trip, passenger: Passenger, documents: TravelDocument[], rules: Pick<AgencyRules, "passportMinMonths"> = DEFAULT_RULES): ReadinessCheck[] {
   const doc = documentForTrip(trip, documents);
-  return [documentCheck(trip, doc), validityCheck(trip, doc), nameCheck(trip, passenger, doc)];
+  return [documentCheck(trip, doc), validityCheck(trip, doc, rules.passportMinMonths), nameCheck(trip, passenger, doc)];
 }
 
 // ---------- overall ----------

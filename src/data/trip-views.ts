@@ -12,6 +12,8 @@ export interface TripPerson {
 export interface TripChoices {
   clients: { id: string; name: string; passengers: TripPerson[] }[];
   customers: TripPerson[];
+  /** Months a passport must be valid at departure (Settings → Document rules). */
+  passportMinMonths: number;
 }
 
 /** A trip on the Change trip page. */

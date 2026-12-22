@@ -50,7 +50,7 @@ export const getDashboard = cache(async (): Promise<Dashboard> => {
   // Documents that have expired or expire within 6 months.
   const docRows: DocumentAlertRow[] = [];
   for (const doc of data.documents) {
-    const status = documentStatus(doc, today);
+    const status = documentStatus(doc, today, data.rules);
     if (status !== "expired" && status !== "expiring_soon") continue;
     const p = data.passengers.find((x) => x.id === doc.passengerId);
     if (!p) continue;

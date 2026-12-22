@@ -1,3 +1,4 @@
+import { getAgencyRules } from "@/data/rules";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
@@ -25,6 +26,7 @@ async function Trip({ params, searchParams }: Pick<PageProps<"/trips/[id]">, "pa
   const [{ id }, sp] = await Promise.all([params, searchParams]);
   if (!isId(id)) notFound();
   const trip = await getTrip(id);
+  const { rules } = await getAgencyRules();
   if (!trip) notFound();
 
   const fromProfile = sp.from === "profile";
@@ -44,7 +46,7 @@ async function Trip({ params, searchParams }: Pick<PageProps<"/trips/[id]">, "pa
 
       {trip.status === "booked" ? (
         <>
-          <NewTripForm choices={{ clients: [], customers: [] }} existing={trip} returnTo={returnTo} cancelHref={back} />
+          <NewTripForm choices={{ clients: [], customers: [], passportMinMonths: rules.passportMinMonths }} existing={trip} returnTo={returnTo} cancelHref={back} />
           <CancelTrip tripId={trip.id} route={trip.route} returnTo={returnTo} />
         </>
       ) : (

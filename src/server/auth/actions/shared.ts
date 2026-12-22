@@ -23,5 +23,5 @@ export async function endSession(): Promise<void> {
 // Turns a failed code check into the message for the form. "ok" and "locked" are handled by the caller.
 export function codeFailureState(result: Exclude<CodeResult, { kind: "ok" } | { kind: "locked" }>, message: string): FormState {
   if (result.kind === "error") return { error: "Sign-in is unavailable right now. Try again in a few minutes." };
-  return { error: message, warning: codesWarning(result.attemptsLeft) };
+  return { error: message, warning: codesWarning(result.attemptsLeft, result.lockMinutes) };
 }

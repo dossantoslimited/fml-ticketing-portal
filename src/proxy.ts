@@ -1,6 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
-import { isInactive } from "@/domain/auth-policy";
+import { INACTIVITY_LIMIT_MS, isInactive } from "@/domain/auth-policy";
 import { LAST_SEEN_COOKIE, cookieOptions } from "@/lib/auth/cookies";
 
 // Runs before every page request. These are quick first checks only: every page and
@@ -44,9 +44,9 @@ export async function proxy(request: NextRequest) {
     return redirectTo(request, `/sign-in?next=${next}`);
   }
 
-  // Idle for more than 30 minutes: sign out and explain why.
+  // Idle for longer than the limit in Settings → Sign-in security: sign out and explain why.
   const now = Date.now();
-  if (isInactive(request.cookies.get(LAST_SEEN_COOKIE)?.value, now)) {
+  if (isInactive(request.cookies.get(LAST_SEEN_COOKIE)?.value, now, await idleLimitMs(supabase, now))) {
     await supabase.auth.signOut({ scope: "local" });
     const timedOut = withCookies(redirectTo(request, "/sign-in?reason=timeout"), response);
     timedOut.cookies.delete(LAST_SEEN_COOKIE);
@@ -63,6 +63,17 @@ export async function proxy(request: NextRequest) {
   if (claims.aal !== "aal2") return withCookies(redirectTo(request, "/sign-in/verify"), response);
 
   return response;
+}
+
+// The idle limit, read from the agency settings at most once a minute per server, not on every request.
+let idleCache: { ms: number; readAt: number } | undefined;
+async function idleLimitMs(supabase: ReturnType<typeof createServerClient>, now: number): Promise<number> {
+  if (idleCache && now - idleCache.readAt < 60_000) return idleCache.ms;
+  const { data } = await supabase.from("agency_settings").select("idle_minutes").eq("id", 1).maybeSingle();
+  const minutes = Number(data?.idle_minutes);
+  const ms = Number.isInteger(minutes) && minutes >= 5 && minutes <= 60 ? minutes * 60_000 : INACTIVITY_LIMIT_MS;
+  idleCache = { ms, readAt: now };
+  return ms;
 }
 
 // Builds a redirect to a path on this site.

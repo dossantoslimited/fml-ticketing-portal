@@ -32,7 +32,7 @@ export async function listDocuments(tab: DocumentTab, band: ExpiryBand | undefin
     type: d.type,
     numberMasked: d.numberMasked,
     expiresOn: d.expiresOn,
-    status: d.supersededAt ? "superseded" : documentStatus(d, today),
+    status: d.supersededAt ? "superseded" : documentStatus(d, today, data.rules),
     band: d.supersededAt ? undefined : bandOf(d.expiresOn, today),
     supersededAt: d.supersededAt,
   });

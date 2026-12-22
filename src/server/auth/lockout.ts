@@ -9,7 +9,8 @@ export interface LockStore {
   // End of the current lock, or null if not locked.
   lockedUntil(key: string): Promise<Date | null>;
   // Adds one failure; locks after the limit. Returns attempts left and the lock end, if any.
-  recordFailure(key: string): Promise<{ attemptsLeft: number; lockedUntil: Date | null }>;
+  // lockMinutes: how long a lock lasts, for the warning message (Settings → Sign-in security).
+  recordFailure(key: string): Promise<{ attemptsLeft: number; lockedUntil: Date | null; lockMinutes?: number }>;
   // Forgets earlier failures after a success.
   clear(key: string): Promise<void>;
 }
@@ -72,13 +73,13 @@ export async function attemptSignIn(
     if (outcome === "error") return { kind: "error", message: UNAVAILABLE };
 
     // Wrong email or password: count it, and lock on the last allowed attempt.
-    const { attemptsLeft, lockedUntil } = await store.recordFailure(key);
+    const { attemptsLeft, lockedUntil, lockMinutes } = await store.recordFailure(key);
     if (lockedUntil) {
       await log("auth.account_locked", { ref });
       return { kind: "locked", until: lockedUntil.toISOString() };
     }
     await log("auth.sign_in_failed", { ref, attemptsLeft });
-    return { kind: "invalid", message: INVALID_CREDENTIALS, warning: attemptsWarning(attemptsLeft) };
+    return { kind: "invalid", message: INVALID_CREDENTIALS, warning: attemptsWarning(attemptsLeft, lockMinutes) };
   } catch {
     // If the lock check itself fails, refuse entry rather than skipping the protection.
     return { kind: "error", message: UNAVAILABLE };
@@ -87,7 +88,7 @@ export async function attemptSignIn(
 
 // ---------- step 2: authenticator code ----------
 
-export type CodeResult = { kind: "ok" } | { kind: "wrong"; attemptsLeft: number } | { kind: "locked"; until: string } | { kind: "error" };
+export type CodeResult = { kind: "ok" } | { kind: "wrong"; attemptsLeft: number; lockMinutes?: number } | { kind: "locked"; until: string } | { kind: "error" };
 
 export async function attemptSecondStep(store: LockStore, log: LogFn, userId: string, verify: () => Promise<boolean>): Promise<CodeResult> {
   const key = lockKey("second-step", userId);
@@ -104,13 +105,13 @@ export async function attemptSecondStep(store: LockStore, log: LogFn, userId: st
     }
 
     // Wrong code: count it, and lock on the last allowed attempt.
-    const { attemptsLeft, lockedUntil } = await store.recordFailure(key);
+    const { attemptsLeft, lockedUntil, lockMinutes } = await store.recordFailure(key);
     if (lockedUntil) {
       await log("auth.codes_locked", {});
       return { kind: "locked", until: lockedUntil.toISOString() };
     }
     await log("auth.code_rejected", { attemptsLeft });
-    return { kind: "wrong", attemptsLeft };
+    return { kind: "wrong", attemptsLeft, lockMinutes };
   } catch {
     // Fail closed, as above.
     return { kind: "error" };

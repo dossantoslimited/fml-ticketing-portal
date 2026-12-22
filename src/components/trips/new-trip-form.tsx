@@ -81,7 +81,7 @@ export function NewTripForm({
       status: "booked" as const,
       nameMatch: "not_checked" as const,
     };
-    const [documentCheck, validity] = assessTrip(trip, { id: person.id, fullName: person.name, accountType: existing ? (existing.person.isCustomer ? "customer" : "client") : kind }, person.documents);
+    const [documentCheck, validity] = assessTrip(trip, { id: person.id, fullName: person.name, accountType: existing ? (existing.person.isCustomer ? "customer" : "client") : kind }, person.documents, { passportMinMonths: choices.passportMinMonths });
     return { documentCheck, validity, domestic };
   })();
 

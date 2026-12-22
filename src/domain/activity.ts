@@ -8,7 +8,7 @@ export type ActivityGroup = "sign_in" | "staff" | "accounts" | "documents" | "tr
 
 export const ACTIVITY_GROUPS: { id: ActivityGroup; label: string; prefixes: string[] }[] = [
   { id: "sign_in", label: "Sign-in and security", prefixes: ["auth."] },
-  { id: "staff", label: "Staff accounts and roles", prefixes: ["staff."] },
+  { id: "staff", label: "Staff accounts, roles and settings", prefixes: ["staff.", "settings."] },
   { id: "accounts", label: "Clients and passengers", prefixes: ["client.", "passenger.", "customer."] },
   { id: "documents", label: "Documents", prefixes: ["document."] },
   { id: "trips", label: "Trips", prefixes: ["trip."] },
@@ -42,6 +42,10 @@ const ACTION_LABEL: Record<string, string> = {
   "trip.added": "Trip added",
   "trip.changed": "Trip changed",
   "trip.cancelled": "Trip cancelled",
+  "settings.profile_updated": "Own profile updated",
+  "settings.rules_updated": "Agency settings changed",
+  "settings.password_link_sent": "Password change link sent",
+  "auth.authenticator_removed": "Authenticator removed to move to a new phone",
 };
 
 export const actionLabel = (action: string) => ACTION_LABEL[action] ?? action.replace(/[._]/g, " ").replace(/^\w/, (c) => c.toUpperCase());

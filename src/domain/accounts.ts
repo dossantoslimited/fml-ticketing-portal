@@ -1,4 +1,5 @@
 import { toDateOnly } from "./readiness";
+import type { AgencyRules } from "./rules";
 import { DOCUMENT_TYPE_LABEL, documentStatus } from "./documents";
 import type { TravelDocument } from "./types";
 
@@ -90,10 +91,14 @@ export function primaryDocument(documents: readonly TravelDocument[]): TravelDoc
 }
 
 /** "Passport, expires 03 Apr 2027" style summary parts, and the status for the chip. */
-export function documentSummary(documents: readonly TravelDocument[], today: Date): { label?: string; expiresOn?: string; status: PassengerDocStatus } {
+export function documentSummary(
+  documents: readonly TravelDocument[],
+  today: Date,
+  rules?: Pick<AgencyRules, "passportBands" | "ghanaBands">,
+): { label?: string; expiresOn?: string; status: PassengerDocStatus } {
   const doc = primaryDocument(documents);
   if (!doc) return { status: "missing" };
-  return { label: DOCUMENT_TYPE_LABEL[doc.type], expiresOn: doc.expiresOn, status: documentStatus(doc, today) };
+  return { label: DOCUMENT_TYPE_LABEL[doc.type], expiresOn: doc.expiresOn, status: documentStatus(doc, today, rules) };
 }
 
 /** True when the document status needs someone's attention. */

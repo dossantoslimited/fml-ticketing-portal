@@ -39,7 +39,7 @@ function toPassengerRow(p: PassengerRecord, data: Records, today: Date): Passeng
     clientName: p.clientName,
     nationality: p.nationality,
     phone: p.phone,
-    document: documentSummary(data.documents.filter((d) => d.passengerId === p.id), today),
+    document: documentSummary(data.documents.filter((d) => d.passengerId === p.id), today, data.rules),
     nextTrip: next ? { departsAt: next.departsAt, route: next.route } : undefined,
     trips: data.trips.filter((t) => t.passengerId === p.id && t.status !== "cancelled").length,
     closed: Boolean(p.closedAt),
@@ -181,6 +181,6 @@ export const getPassenger = cache(async (id: string): Promise<PassengerDetail | 
     documents: data.documents
       .filter((d) => d.passengerId === id)
       .sort((a, b) => b.uploadedAt.localeCompare(a.uploadedAt))
-      .map((d) => ({ id: d.id, type: DOCUMENT_TYPE_LABEL[d.type], uploadedAt: d.uploadedAt, expiresOn: d.expiresOn, status: documentStatus(d, today) })),
+      .map((d) => ({ id: d.id, type: DOCUMENT_TYPE_LABEL[d.type], uploadedAt: d.uploadedAt, expiresOn: d.expiresOn, status: documentStatus(d, today, data.rules) })),
   };
 });

@@ -29,7 +29,7 @@ export default function DocumentsPage({ searchParams }: PageProps<"/documents">)
       <Suspense fallback={<Card><TableSkeleton rows={8} label="Loading documents" /></Card>}>
         <DocumentsContent searchParams={searchParams} />
       </Suspense>
-      <p className="text-[13px] text-muted">Agency policy: a document counts as expiring soon within 6 months of its expiry date. Airline and destination rules may differ.</p>
+      <p className="text-[13px] text-muted">Agency policy: a document counts as expiring soon within its warning period, set by a Staff Admin in Settings → Document rules. Airline and destination rules may differ.</p>
     </>
   );
 }

@@ -4,9 +4,11 @@ import { z } from "zod";
 import type { Area } from "@/domain/auth-policy";
 import type { CloseReason, Sex } from "@/domain/accounts";
 import { assessTrip, overallReadiness, toDateOnly } from "@/domain/readiness";
+import type { AgencyRules } from "@/domain/rules";
 import type { Passenger, TravelDocument, Trip } from "@/domain/types";
 import { requireStaff, type Staff } from "@/lib/auth/session";
 import { createUserClient } from "@/lib/supabase/server";
+import { getAgencyRules } from "./rules";
 import type { TripRow } from "./views";
 
 /**
@@ -62,6 +64,8 @@ export interface Records {
   /** Documents replaced by a newer one of the same type, kept for the record. */
   superseded: DocumentRecord[];
   trips: Trip[];
+  /** Agency rules from Settings: passport validity and expiry warnings. */
+  rules: AgencyRules;
 }
 
 // Rows are checked against these shapes so a schema change fails loudly instead of showing wrong data.
@@ -143,11 +147,12 @@ export const loadRecords = cache(async (area: Area): Promise<{ data: Records; to
   const supabase = await createUserClient();
   const today = toDateOnly(new Date().toISOString());
 
-  const [c, p, d, t] = await Promise.all([
+  const [c, p, d, t, saved] = await Promise.all([
     supabase.from("clients").select(CLIENT_COLUMNS).order("name"),
     supabase.from("passengers").select(PASSENGER_COLUMNS).order("full_name"),
     supabase.from("travel_documents").select(DOCUMENT_COLUMNS),
     supabase.from("trips").select(TRIP_COLUMNS),
+    getAgencyRules(),
   ]);
 
   // Convert database column names (snake_case) to the app's names (camelCase).
@@ -179,6 +184,7 @@ export const loadRecords = cache(async (area: Area): Promise<{ data: Records; to
     today,
     staff,
     data: {
+      rules: saved.rules,
       clients,
       passengers: unwrap("passengers", p, passengerRow).map((r) => ({
         id: r.id,
@@ -236,7 +242,7 @@ export function toTripRow(trip: Trip, data: Records, today: Date): TripRow {
     status: trip.status,
   };
   if (trip.status === "booked") {
-    const checks = assessTrip(trip, passenger, data.documents);
+    const checks = assessTrip(trip, passenger, data.documents, data.rules);
     row.readiness = { ...overallReadiness(checks), checks, assessedAt: trip.assessedAt };
   }
   return row;

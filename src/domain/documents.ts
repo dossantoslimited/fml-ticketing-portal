@@ -1,11 +1,9 @@
 import { addMonths, toDateOnly } from "./readiness";
+import { DEFAULT_RULES, soonMonths, type AgencyRules } from "./rules";
 import type { TravelDocument } from "./types";
 
 // Status of a document on its own, shown in the document tables.
 export type DocumentStatus = "valid" | "expiring_soon" | "expired" | "not_verified";
-
-/** Months before expiry when a document counts as "Expiring soon" (dashboard summary). */
-export const EXPIRING_SOON_MONTHS = 6;
 
 // Labels for each status.
 export const DOCUMENT_STATUS_LABEL: Record<DocumentStatus, string> = {
@@ -16,11 +14,12 @@ export const DOCUMENT_STATUS_LABEL: Record<DocumentStatus, string> = {
 };
 
 // Works out the status from verification and expiry date. Unverified documents never count as valid.
-export function documentStatus(doc: TravelDocument, today: Date): DocumentStatus {
+// "Expiring soon" means within the widest warning band for its type (Settings → Document rules).
+export function documentStatus(doc: TravelDocument, today: Date, rules: Pick<AgencyRules, "passportBands" | "ghanaBands"> = DEFAULT_RULES): DocumentStatus {
   if (doc.verification !== "verified" || !doc.expiresOn) return "not_verified";
   const expiry = toDateOnly(doc.expiresOn);
   if (expiry < today) return "expired";
-  if (expiry < addMonths(today, EXPIRING_SOON_MONTHS)) return "expiring_soon";
+  if (expiry < addMonths(today, soonMonths(rules, doc.type))) return "expiring_soon";
   return "valid";
 }
 

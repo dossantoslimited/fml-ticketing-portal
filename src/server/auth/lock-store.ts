@@ -1,5 +1,5 @@
 import "server-only";
-import { LOCK_MINUTES, MAX_FAILED_ATTEMPTS } from "@/domain/auth-policy";
+import { getRulesWithSecretKey } from "@/data/rules";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { logActivity } from "@/server/activity-log";
 import type { LockStore, LogFn } from "./lockout";
@@ -18,12 +18,14 @@ export function supabaseLockStore(): LockStore {
     },
 
     // Count one failure in a single database statement, so two quick attempts cannot both slip through.
+    // The limit and lock length come from Settings → Sign-in security.
     async recordFailure(key) {
+      const { maxAttempts, lockMinutes } = await getRulesWithSecretKey();
       const { data, error } = await admin
-        .rpc("record_failed_sign_in", { p_email_hash: key, p_max: MAX_FAILED_ATTEMPTS, p_lock: `${LOCK_MINUTES} minutes` })
+        .rpc("record_failed_sign_in", { p_email_hash: key, p_max: maxAttempts, p_lock: `${lockMinutes} minutes` })
         .single<{ attempts_left: number; locked_until: string | null }>();
       if (error || !data) throw new Error(`record_failed_sign_in failed: ${error?.code}`);
-      return { attemptsLeft: data.attempts_left, lockedUntil: data.locked_until ? new Date(data.locked_until) : null };
+      return { attemptsLeft: data.attempts_left, lockedUntil: data.locked_until ? new Date(data.locked_until) : null, lockMinutes };
     },
 
     // Remove the counter after a success.

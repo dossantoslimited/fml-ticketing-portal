@@ -20,6 +20,7 @@ export async function tripChoices(): Promise<TripChoices> {
   return {
     clients: data.clients.map((c) => ({ id: c.id, name: c.name, passengers: open.filter((p) => p.clientId === c.id).map(person) })),
     customers: open.filter((p) => p.accountType === "customer").map(person),
+    passportMinMonths: data.rules.passportMinMonths,
   };
 }
 

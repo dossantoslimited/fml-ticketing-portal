@@ -2,7 +2,7 @@
 -- Each block switches to a role and a fake JWT, then checks what that person can see or change.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(42);
+select plan(46);
 
 -- Three staff users and one non-staff user.
 insert into auth.users (id, email) values
@@ -70,6 +70,9 @@ select is((select count(*) from public.trips)::int, 0, 'IT reads no trips');
 select throws_ok($$insert into public.clients (name) values ('IT Client')$$, '42501', null, 'IT cannot register clients');
 select is((select count(*) from public.staff_profiles)::int, 3, 'IT reads all staff profiles');
 select is((select count(*) from public.activity_log)::int, 1, 'IT reads the activity log');
+update public.agency_settings set idle_minutes = 60;
+select is((select idle_minutes from public.agency_settings)::int, 30, 'IT cannot change agency settings');
+select lives_ok($$update public.staff_profiles set phone = '+233 24 000 0000' where user_id = auth.uid()$$, 'IT edits their own phone');
 select throws_ok($$update public.staff_profiles set role = 'staff_admin'$$, '42501', null, 'IT cannot change staff profiles from the browser');
 select throws_ok($$insert into public.travel_documents (passenger_id, type, verification) values (gen_random_uuid(), 'passport', 'unverified')$$, '42501', null, 'IT cannot add documents');
 
@@ -80,6 +83,8 @@ select is((select count(*) from public.passengers)::int, 0, 'non-staff reads no 
 -- Staff Admin, verified: reads all staff profiles, but not the activity log (IT only).
 select pg_temp.as_user('11111111-1111-4111-8111-111111111111', 'aal2');
 select is((select count(*) from public.activity_log)::int, 0, 'Staff Admin cannot read the activity log');
+select lives_ok($$update public.agency_settings set idle_minutes = 20$$, 'Staff Admin changes agency settings');
+select throws_ok($$update public.agency_settings set idle_minutes = 99$$, '23514', null, 'agency settings stay within their limits');
 select is((select count(*) from public.staff_profiles)::int, 3, 'Staff Admin reads all staff profiles');
 select lives_ok($$update public.passengers set closed_at = null, closed_reason = null where full_name = 'New Customer'$$, 'Staff Admin reopens a profile');
 
