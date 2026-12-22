@@ -9,12 +9,14 @@ export type StaffRole = "staff_admin" | "staff" | "it";
 export const ROLE_LABEL: Record<StaffRole, string> = { staff_admin: "Staff Admin", staff: "Staff", it: "IT" };
 
 /** Screens each role may open. The database enforces the same split with row-level security. */
-export type Area = "dashboard" | "trips" | "accounts" | "documents" | "reminders" | "imports" | "retention" | "activity" | "settings";
+export type Area = "dashboard" | "trips" | "accounts" | "documents" | "reminders" | "imports" | "retention" | "activity" | "settings" | "staff_accounts";
 
 const ACCESS: Record<StaffRole, ReadonlySet<Area>> = {
-  staff_admin: new Set<Area>(["dashboard", "trips", "accounts", "documents", "reminders", "imports", "retention", "activity", "settings"]),
+  // The activity log is for IT only (decided 2026-12-22).
+  staff_admin: new Set<Area>(["dashboard", "trips", "accounts", "documents", "reminders", "imports", "retention", "settings", "staff_accounts"]),
   staff: new Set<Area>(["dashboard", "trips", "accounts", "documents", "reminders", "imports", "settings"]),
-  it: new Set<Area>(["activity", "settings"]),
+  // IT manages staff accounts with the same powers as a Staff Admin (decided 2026-12-22), but sees no travel data.
+  it: new Set<Area>(["activity", "settings", "staff_accounts"]),
 };
 
 export function canAccess(role: StaffRole, area: Area): boolean {
@@ -23,7 +25,8 @@ export function canAccess(role: StaffRole, area: Area): boolean {
 
 /** Where a role lands after signing in. */
 export function homeFor(role: StaffRole): string {
-  return canAccess(role, "dashboard") ? "/" : "/no-access";
+  if (canAccess(role, "dashboard")) return "/";
+  return canAccess(role, "staff_accounts") ? "/settings/staff" : "/no-access";
 }
 
 // ---------- work email domains ----------

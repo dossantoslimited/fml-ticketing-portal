@@ -15,7 +15,9 @@ import {
 
 describe("roles", () => {
   it("Staff Admins reach everything", () => {
-    for (const area of ["dashboard", "trips", "retention", "activity", "settings"] as const) expect(canAccess("staff_admin", area)).toBe(true);
+    for (const area of ["dashboard", "trips", "retention", "settings", "staff_accounts"] as const) expect(canAccess("staff_admin", area)).toBe(true);
+    expect(canAccess("staff_admin", "activity")).toBe(false);
+    expect(canAccess("it", "activity")).toBe(true);
   });
 
   it("Staff work with travel data but not admin areas", () => {
@@ -28,7 +30,7 @@ describe("roles", () => {
   it("IT never reaches passenger, document or trip screens", () => {
     for (const area of ["dashboard", "trips", "accounts", "documents", "reminders", "imports", "retention"] as const) expect(canAccess("it", area)).toBe(false);
     expect(canAccess("it", "activity")).toBe(true);
-    expect(homeFor("it")).toBe("/no-access");
+    expect(homeFor("it")).toBe("/settings/staff");
   });
 });
 

@@ -2,7 +2,7 @@
 -- Each block switches to a role and a fake JWT, then checks what that person can see or change.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(39);
+select plan(42);
 
 -- Three staff users and one non-staff user.
 insert into auth.users (id, email) values
@@ -68,15 +68,18 @@ select pg_temp.as_user('33333333-3333-4333-8333-333333333333', 'aal2');
 select is((select count(*) from public.passengers)::int, 0, 'IT reads no passengers');
 select is((select count(*) from public.trips)::int, 0, 'IT reads no trips');
 select throws_ok($$insert into public.clients (name) values ('IT Client')$$, '42501', null, 'IT cannot register clients');
+select is((select count(*) from public.staff_profiles)::int, 3, 'IT reads all staff profiles');
+select is((select count(*) from public.activity_log)::int, 1, 'IT reads the activity log');
+select throws_ok($$update public.staff_profiles set role = 'staff_admin'$$, '42501', null, 'IT cannot change staff profiles from the browser');
 select throws_ok($$insert into public.travel_documents (passenger_id, type, verification) values (gen_random_uuid(), 'passport', 'unverified')$$, '42501', null, 'IT cannot add documents');
 
 -- Signed-in non-staff: nothing.
 select pg_temp.as_user('44444444-4444-4444-8444-444444444444', 'aal2');
 select is((select count(*) from public.passengers)::int, 0, 'non-staff reads no passengers');
 
--- Staff Admin, verified: reads the activity log and all staff profiles.
+-- Staff Admin, verified: reads all staff profiles, but not the activity log (IT only).
 select pg_temp.as_user('11111111-1111-4111-8111-111111111111', 'aal2');
-select is((select count(*) from public.activity_log)::int, 1, 'Staff Admin reads the activity log');
+select is((select count(*) from public.activity_log)::int, 0, 'Staff Admin cannot read the activity log');
 select is((select count(*) from public.staff_profiles)::int, 3, 'Staff Admin reads all staff profiles');
 select lives_ok($$update public.passengers set closed_at = null, closed_reason = null where full_name = 'New Customer'$$, 'Staff Admin reopens a profile');
 

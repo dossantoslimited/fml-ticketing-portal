@@ -31,7 +31,7 @@ Extra protections:
 | Someone types the wrong password 5 times | The account is locked for 10 minutes. After the 4th wrong try they get a warning. |
 | Someone types an email that does not exist | They get the same message as a wrong password ("Invalid email or password."), so an attacker cannot find out which emails are real. |
 | A staff member is idle for 30 minutes | They are signed out automatically. |
-| A staff member loses their phone | There are no backup codes. A Staff Admin resets their verification (see "Lost phone" below). They set up Microsoft Authenticator again on the new phone at their next sign-in. |
+| A staff member loses their phone | There are no backup codes. A Staff Admin or IT opens **Staff and access → Manage → Reset verification**. They set up Microsoft Authenticator again on the new phone at their next sign-in. |
 | A staff member forgets their password | They click "Forgot password?" and get an email link. The link works once and lasts 30 minutes. |
 | A new staff member signs in for the first time | 1) They choose their own password, 2) they set up Microsoft Authenticator. |
 
@@ -139,6 +139,8 @@ The screens need to know the address of your Supabase project and its keys.
    Then `supabase/migrations/20261221000003_trips.sql` (adding trips).
    Then `supabase/migrations/20261222000001_trip_changes.sql` (changing and cancelling trips).
    Then `supabase/migrations/20261222000002_passenger_phone.sql` (phone number required for new passengers).
+   Then `supabase/migrations/20261222000003_staff_access.sql` (Staff Admins and IT manage staff accounts).
+   Then `supabase/migrations/20261222000004_activity_log_it_only.sql` (only IT can read the activity log).
 6. **Skip `supabase/seed.sql`.** It adds pretend passengers and trips, and the system should start empty.
 
 **Check:** open **Table Editor** in the left menu. You should see tables such as `passengers`, `trips`, `travel_documents`, `staff_profiles` and `activity_log`.
@@ -228,7 +230,7 @@ A login on its own has no access. The system only lets someone in if they also h
 
 If it says 0 rows, the email does not match the one in step 5a exactly. Check spelling.
 
-To add other people later (until the Staff screen is built), repeat Part 5 and use `'staff'` or `'it'` instead of `'staff_admin'`.
+Only the first Staff Admin is added this way. Everyone else is added in the app: **Staff and access → Add staff** (open to Staff Admins and IT). The app shows a temporary password once; give it to the person in person or by phone.
 
 **Why the full name matters:** passwords that contain parts of the person's name are refused, so type the name correctly.
 
@@ -295,7 +297,7 @@ These are needed before going live. Claude will walk you through each one when i
 2. **Hosting on Cloudflare**, so staff can open the system from a web address instead of your computer.
 3. **Change the addresses** in Part 4d and `.env.local` to the real web address.
 4. **Supabase paid plan** (recommended) for daily backups and leaked-password protection.
-5. **The Staff screen**, so Staff Admins can add people, unlock accounts and reset authenticators without using the SQL Editor.
+5. ~~The Staff screen~~ Done: **Staff and access** (Staff Admins and IT).
 
 ---
 
@@ -308,6 +310,6 @@ These are needed before going live. Claude will walk you through each one when i
 | "Invalid email or password" with the right password | Check the user was created with **Auto Confirm User** ticked (Part 5a). |
 | "Account locked" | Wait 10 minutes. Or in Table Editor, open `sign_in_attempts` and delete its rows. |
 | The authenticator code is always "incorrect" | Make sure the phone's clock is set automatically (phone Settings → Date & time → automatic). |
-| Lost phone | In **Authentication → Users**, open the person, remove their MFA factor. They will set it up again at the next sign-in. |
+| Lost phone | In the app: **Staff and access → Manage → Reset verification**. If nobody can sign in: in Supabase **Authentication → Users**, open the person and remove their MFA factor. |
 | The reset email never arrives | Check junk mail. Remember Part 4f: the built-in sender is limited. |
 | A red error in the SQL Editor | Copy the error text (never the keys) and send it to Claude. |

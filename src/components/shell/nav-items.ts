@@ -14,6 +14,7 @@ const ICON = {
   passport: "M5 2h14a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1zM12 13a3 3 0 1 0 0-6 3 3 0 0 0 0 6M8 17h8",
   scan: "M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 12h10",
   archive: "M21 8v13H3V8M1 3h22v5H1zM10 12h4",
+  staff: "M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75",
   activity: "M22 12h-4l-3 9L9 3l-3 9H2",
   settings: "M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6",
 };
@@ -62,7 +63,8 @@ export const NAV_GROUPS: NavGroup[] = [
     label: "Admin",
     items: [
       { label: "Retention review", href: "/retention", icon: ICON.archive, area: "retention", ready: false },
-      { label: "Activity log", href: "/activity", icon: ICON.activity, area: "activity", ready: false },
+      { label: "Activity log", href: "/activity", icon: ICON.activity, area: "activity", ready: true },
+      { label: "Staff and access", href: "/settings/staff", icon: ICON.staff, area: "staff_accounts", ready: true },
       { label: "Settings", href: "/settings", icon: ICON.settings, area: "settings", ready: false },
     ],
   },

@@ -40,9 +40,9 @@ New to this? Follow the plain-language, step-by-step version instead: [docs/setu
    select id, 'Full Name', 'staff_admin' from auth.users where email = 'their.work@email';
    ```
 
-   On first sign-in they choose their own password, and set up Microsoft Authenticator. Further staff are added the same way until the Staff screen exists.
+   On first sign-in they choose their own password, and set up Microsoft Authenticator. Further staff are added in the app: **Staff and access → Add staff** (Staff Admin or IT).
 
-To undo, run the files in `supabase/rollback/` newest first (`20261222000002…`, `20261222000001…`, `20261221000003…`, `20261221000002…`, `20261221000001…`, then `20261217000002…`, then `20261217000001…`). The core rollback deletes all data in these tables.
+To undo, run the files in `supabase/rollback/` newest first (`20261222000004…`, `20261222000003…`, `20261222000002…`, `20261222000001…`, `20261221000003…`, `20261221000002…`, `20261221000001…`, then `20261217000002…`, then `20261217000001…`). The core rollback deletes all data in these tables.
 
 Database access tests (`supabase/tests/rls.test.sql`) run with `npx supabase test db`, which needs Docker or a linked project.
 
@@ -116,5 +116,5 @@ The 6-month minimum and 1-month warning margin are constants for now and become 
 - Photos and PDFs are read automatically (PDFs: first page only, turned into a picture by PDF.js in the browser). Reading quality depends on the photo: glare and blur make it fail, and staff then type the details.
 - Stored document files cannot yet be opened again from a profile; reminders ("Send reminder") come with the Reminders slice.
 - Reopening a closed profile from the screen is not built yet (the database already allows it for Staff Admins).
-- Staff Admins cannot yet unlock accounts or reset someone's authenticator from the app (the Staff screen comes later). For now: delete the row in `sign_in_attempts`, or remove the factor in Authentication > Users.
+- Password reset links from Staff and access use Supabase's built-in email sender, which sends only a few emails an hour until custom SMTP is set up.
 - Data screens load all rows and filter on the server; paging and SQL-side filtering come as data grows.

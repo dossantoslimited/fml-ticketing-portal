@@ -4,7 +4,7 @@
 -- People added before this change may have no phone yet; they are not blocked, but staff
 -- cannot clear a phone number once one is saved.
 
-drop policy "Staff add passengers" on public.passengers;
+drop policy if exists "Staff add passengers" on public.passengers;
 create policy "Staff add passengers" on public.passengers
   for insert to authenticated
   with check ((select public.can_read_travel_data()) and closed_at is null and phone is not null);
@@ -23,6 +23,7 @@ begin
 end
 $$;
 
+drop trigger if exists passenger_keep_phone on public.passengers;
 create trigger passenger_keep_phone before update on public.passengers
   for each row execute function public.passenger_keep_phone();
 
