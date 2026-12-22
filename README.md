@@ -10,7 +10,7 @@ Built so far:
 - Dashboard (`/`) and Trips (`/trips?view=d3|d14|upcoming|past|cancelled`), now reading Supabase.
 - Travel readiness rules (`src/domain/readiness.ts`) and the `ReadinessPill` with its checks popover.
 - Database: tables, row-level security, append-only activity log and sign-in lockout (`supabase/migrations`), with a rollback script (`supabase/rollback`) and fictional sample data (`supabase/seed.sql`).
-- Staff sign-in: email and password, then a 6-digit code from Microsoft Authenticator (required for everyone). Lockout for 10 minutes after 5 wrong passwords, or after 5 wrong authenticator or backup codes, backup codes, password reset by email, first sign-in (own password, then authenticator, then backup codes), and sign-out after 30 minutes without activity.
+- Staff sign-in: email and password, then a 6-digit code from Microsoft Authenticator (required for everyone). Lockout for 10 minutes after 5 wrong passwords, or after 5 wrong authenticator codes, password reset by email, first sign-in (own password, then authenticator), no backup codes (a Staff Admin resets a lost phone), and sign-out after 30 minutes without activity.
 - Clients (`/clients`, register, profile with coordinator, passengers, upcoming trips and document alerts), Passengers (`/passengers`) and Customers (`/customers`): add by manual entry, edit contact details, close a profile with a reason. Writes run as the signed-in staff member under row-level security.
 - Documents (`/documents`): expiry overview, action-required list, superseded documents; numbers shown masked only. Document intake (`/intake`): upload a passport or Ghana Card, read its machine-readable lines in the staff member's browser (Tesseract, and PDF.js for PDFs, served from `public/ocr`, copied by `scripts/copy-ocr-assets.mjs` before `dev` and `build`), check every field against the original, then save as verified. Files go to the private `travel-documents` bucket only on save.
 - New trip (`/trips?new=1`, or from a passenger's profile): one or more flights, a live check of the passenger's document against the dates, and an optional ticket name that the database compares with the verified document. Change or cancel a booked trip at `/trips/<id>`; cancelled trips stay on record with a reason.
@@ -40,7 +40,7 @@ New to this? Follow the plain-language, step-by-step version instead: [docs/setu
    select id, 'Full Name', 'staff_admin' from auth.users where email = 'their.work@email';
    ```
 
-   On first sign-in they choose their own password, set up Microsoft Authenticator and save backup codes. Further staff are added the same way until the Staff screen exists.
+   On first sign-in they choose their own password, and set up Microsoft Authenticator. Further staff are added the same way until the Staff screen exists.
 
 To undo, run the files in `supabase/rollback/` newest first (`20261222000002…`, `20261222000001…`, `20261221000003…`, `20261221000002…`, `20261221000001…`, then `20261217000002…`, then `20261217000001…`). The core rollback deletes all data in these tables.
 
@@ -72,7 +72,7 @@ Sign in fully (including the authenticator code), close the window, then run wit
 src/
   app/                    pages and routes only (kept thin)
     (staff)/              staff screens inside the app shell: Dashboard, Trips, No access
-    sign-in/              sign-in, code, set-up, backup code, password and reset screens
+    sign-in/              sign-in, code, set-up, password and reset screens
     auth/confirm/         landing page for email links
   assets/                 company logo
   components/
@@ -90,7 +90,7 @@ src/
     auth/                 session and role checks, cookie names
   server/
     auth/actions/         sign-in server actions, one file per step
-    auth/                 lockout rules, lock counter, backup codes
+    auth/                 lockout rules, lock counter
     activity-log.ts       append-only activity log
   proxy.ts                runs before every request: session refresh, sign-in redirects, 30-minute timeout
 scripts/                  check-browser-bundle.mjs: fails the build if a secret reaches browser code
@@ -116,6 +116,5 @@ The 6-month minimum and 1-month warning margin are constants for now and become 
 - Photos and PDFs are read automatically (PDFs: first page only, turned into a picture by PDF.js in the browser). Reading quality depends on the photo: glare and blur make it fail, and staff then type the details.
 - Stored document files cannot yet be opened again from a profile; reminders ("Send reminder") come with the Reminders slice.
 - Reopening a closed profile from the screen is not built yet (the database already allows it for Staff Admins).
-- "A Staff Admin is notified" after a backup code is used is recorded in the activity log only; email notifications come with the reminders slice.
 - Staff Admins cannot yet unlock accounts or reset someone's authenticator from the app (the Staff screen comes later). For now: delete the row in `sign_in_attempts`, or remove the factor in Authentication > Users.
 - Data screens load all rows and filter on the server; paging and SQL-side filtering come as data grows.

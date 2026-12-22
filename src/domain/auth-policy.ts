@@ -56,7 +56,7 @@ export function attemptsWarning(attemptsLeft: number): string | undefined {
   return undefined;
 }
 
-/** Same warning for wrong authenticator or backup codes. Too many signs the person out for a while. */
+/** Warning for wrong authenticator codes. Too many signs the person out for a while. */
 export function codesWarning(attemptsLeft: number): string | undefined {
   if (attemptsLeft === 1) return `After 1 more incorrect code, codes are blocked for ${LOCK_MINUTES} minutes.`;
   return undefined;
@@ -107,13 +107,3 @@ export const passwordIsAcceptable = (password: string, fullName: string) =>
 // ---------- one-time codes ----------
 
 export const isSixDigitCode = (code: string) => /^\d{6}$/.test(code);
-
-/** Backup codes look like 4KT9-QW2M. Letters that are easy to confuse (0/O, 1/I/L) are left out. */
-export const BACKUP_CODE_ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
-export const BACKUP_CODE_COUNT = 8;
-
-export function normaliseBackupCode(input: string): string | null {
-  const s = input.toUpperCase().replace(/[\s-]/g, "");
-  if (s.length !== 8 || [...s].some((c) => !BACKUP_CODE_ALPHABET.includes(c))) return null;
-  return `${s.slice(0, 4)}-${s.slice(4)}`;
-}

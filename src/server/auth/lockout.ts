@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { INVALID_CREDENTIALS, attemptsWarning } from "@/domain/auth-policy";
 
-// Lockout rules for both sign-in steps: the password, and the authenticator or backup code.
+// Lockout rules for both sign-in steps: the password, and the authenticator code.
 // Storage and Supabase are passed in, so these rules can be tested without a database.
 
 // Where failed attempts are counted. The real one is in lock-store.ts.
@@ -85,7 +85,7 @@ export async function attemptSignIn(
   }
 }
 
-// ---------- step 2: authenticator or backup code ----------
+// ---------- step 2: authenticator code ----------
 
 export type CodeResult = { kind: "ok" } | { kind: "wrong"; attemptsLeft: number } | { kind: "locked"; until: string } | { kind: "error" };
 

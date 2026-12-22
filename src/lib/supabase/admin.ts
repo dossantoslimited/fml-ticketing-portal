@@ -5,7 +5,7 @@ import { publicEnv } from "@/lib/env/public";
 import { supabaseSecretKey } from "@/lib/env/server";
 
 // Use only for the few jobs the browser must never do itself:
-// lockout counters, backup codes, password changes and the activity log.
+// lockout counters, password changes and the activity log.
 export function createAdminClient() {
   return createClient(publicEnv().NEXT_PUBLIC_SUPABASE_URL, supabaseSecretKey(), {
     // No stored session: every call is a fresh, server-side request.

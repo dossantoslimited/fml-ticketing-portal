@@ -9,7 +9,6 @@ import {
   homeFor,
   isInactive,
   isSixDigitCode,
-  normaliseBackupCode,
   passwordIsAcceptable,
   passwordRules,
 } from "./auth-policy";
@@ -68,7 +67,7 @@ describe("lockout wording", () => {
     expect(attemptsWarning(3)).toBeUndefined();
   });
 
-  it("warns before the last wrong authenticator or backup code", () => {
+  it("warns before the last wrong authenticator code", () => {
     expect(codesWarning(1)).toMatch(/After 1 more incorrect code, codes are blocked for 10 minutes/);
     expect(codesWarning(2)).toBeUndefined();
   });
@@ -96,15 +95,6 @@ describe("codes", () => {
     expect(isSixDigitCode("12345a")).toBe(false);
   });
 
-  it("backup codes accept spaces, lower case and missing dash", () => {
-    expect(normaliseBackupCode("4kt9 qw2m")).toBe("4KT9-QW2M");
-    expect(normaliseBackupCode("4KT9QW2M")).toBe("4KT9-QW2M");
-  });
-
-  it("backup codes reject confusable or wrong-length input", () => {
-    expect(normaliseBackupCode("4KT0-QW2M")).toBeNull(); // 0 is not in the alphabet
-    expect(normaliseBackupCode("4KT9-QW2")).toBeNull();
-  });
 });
 
 describe("work email domains", () => {

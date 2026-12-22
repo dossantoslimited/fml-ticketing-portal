@@ -31,9 +31,9 @@ Extra protections:
 | Someone types the wrong password 5 times | The account is locked for 10 minutes. After the 4th wrong try they get a warning. |
 | Someone types an email that does not exist | They get the same message as a wrong password ("Invalid email or password."), so an attacker cannot find out which emails are real. |
 | A staff member is idle for 30 minutes | They are signed out automatically. |
-| A staff member loses their phone | They use one of their 8 **backup codes** (each works once). Then they must set up the authenticator again on the new phone. |
+| A staff member loses their phone | There are no backup codes. A Staff Admin resets their verification (see "Lost phone" below). They set up Microsoft Authenticator again on the new phone at their next sign-in. |
 | A staff member forgets their password | They click "Forgot password?" and get an email link. The link works once and lasts 30 minutes. |
-| A new staff member signs in for the first time | 1) They choose their own password, 2) they set up Microsoft Authenticator, 3) they save their backup codes. |
+| A new staff member signs in for the first time | 1) They choose their own password, 2) they set up Microsoft Authenticator. |
 
 ### The three roles
 
@@ -262,7 +262,7 @@ Before you start: install **Microsoft Authenticator** on your phone (free, App S
 3. **Set up verification.**
    - On your phone, open Microsoft Authenticator, tap **+**, choose **Other account**, and scan the QR code on screen.
    - Type the 6-digit code the app shows. Click **Verify and continue**.
-4. **Save your backup codes.** Download or print them and keep them somewhere private. Tick "I have saved these codes", then **Continue to dashboard**.
+4. You go straight to the dashboard.
 
 **You should see:** an empty Dashboard (no trips yet), and your name and "Staff Admin" at the bottom of the menu.
 
@@ -308,6 +308,6 @@ These are needed before going live. Claude will walk you through each one when i
 | "Invalid email or password" with the right password | Check the user was created with **Auto Confirm User** ticked (Part 5a). |
 | "Account locked" | Wait 10 minutes. Or in Table Editor, open `sign_in_attempts` and delete its rows. |
 | The authenticator code is always "incorrect" | Make sure the phone's clock is set automatically (phone Settings → Date & time → automatic). |
-| A lost phone and no backup codes | In **Authentication → Users**, open the person, remove their MFA factor. They will set it up again at the next sign-in. |
+| Lost phone | In **Authentication → Users**, open the person, remove their MFA factor. They will set it up again at the next sign-in. |
 | The reset email never arrives | Check junk mail. Remember Part 4f: the built-in sender is limited. |
 | A red error in the SQL Editor | Copy the error text (never the keys) and send it to Claude. |
