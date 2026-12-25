@@ -8,9 +8,8 @@ if (leakedNames.length) {
 }
 
 const nextConfig: NextConfig = {
-  // Pages render per request where they read cookies or live data, and are pre-built everywhere else.
-  cacheComponents: true,
-  partialPrefetching: true,
+  // Every staff page is built for the signed-in person on each request. Cache Components stays off:
+  // the Cloudflare adapter does not support it yet, and with it on, pages fail there with an error 500.
 
   // Document uploads: up to 10 MB per file, and a Ghana Card has two files.
   experimental: {

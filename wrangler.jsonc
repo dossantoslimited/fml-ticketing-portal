@@ -10,5 +10,7 @@
     "directory": ".open-next/assets",
     "binding": "ASSETS"
   },
+  // Keep the settings typed in the dashboard. Without this, every deploy would erase ALLOWED_EMAIL_DOMAINS.
+  "keep_vars": true,
   "observability": { "enabled": true }
 }

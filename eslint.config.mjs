@@ -9,6 +9,9 @@ const eslintConfig = defineConfig([
   globalIgnores([
     // Default ignores of eslint-config-next:
     ".next/**",
+    // Cloudflare build output.
+    ".open-next/**",
+    ".wrangler/**",
     // Document-reading engine copied from node_modules (scripts/copy-ocr-assets.mjs).
     "public/ocr/**",
     "out/**",
