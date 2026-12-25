@@ -1,9 +1,13 @@
 import "server-only";
 import { cache } from "react";
-import { documentSummary, isDocumentIssue } from "@/domain/accounts";
+import { documentSummary, isDocumentIssue, primaryDocument } from "@/domain/accounts";
 import { DOCUMENT_TYPE_LABEL, documentStatus } from "@/domain/documents";
+import { entryLabel, entryStatus, type EntryKind } from "@/domain/entry-documents";
+import { isValidDocumentNumber, tidyDocumentNumber } from "@/domain/mrz";
+import { categoryOf, whereabouts } from "@/domain/personnel";
 import { toDateOnly } from "@/domain/readiness";
-import { PAGE_SIZE, type ClientDetail, type ClientRow, type PassengerDetail, type PassengerPage, type PassengerRow } from "./account-views";
+import { createUserClient } from "@/lib/supabase/server";
+import { PAGE_SIZE, type ClientDetail, type ClientRow, type ComplianceCell, type PassengerDetail, type PassengerPage, type PassengerRow, type PersonnelTab } from "./account-views";
 import { DAY, loadRecords, toTripRow, type PassengerRecord, type Records } from "./records";
 
 /**
@@ -28,6 +32,13 @@ function upcomingTrips(data: Records, today: Date, passengerIds: Set<string>) {
     .sort((a, b) => a.departsAt.localeCompare(b.departsAt));
 }
 
+// A person's visas and permits that need attention.
+const entryAlerts = (data: Records, today: Date, passengerId: string) =>
+  data.entryDocuments
+    .filter((e) => e.passengerId === passengerId)
+    .map((e) => ({ ...e, status: entryStatus(e, data.entryDocuments, today) }))
+    .filter((e) => e.status === "expired" || e.status === "expiring_soon");
+
 // One table row for a passenger: their main document, next trip and trip count.
 function toPassengerRow(p: PassengerRecord, data: Records, today: Date): PassengerRow {
   const next = upcomingTrips(data, today, new Set([p.id]))[0];
@@ -37,9 +48,11 @@ function toPassengerRow(p: PassengerRecord, data: Records, today: Date): Passeng
     isCustomer: p.accountType === "customer",
     clientId: p.clientId,
     clientName: p.clientName,
+    category: categoryOf(p),
     nationality: p.nationality,
     phone: p.phone,
     document: documentSummary(data.documents.filter((d) => d.passengerId === p.id), today, data.rules),
+    entryIssues: entryAlerts(data, today, p.id).length,
     nextTrip: next ? { departsAt: next.departsAt, route: next.route } : undefined,
     trips: data.trips.filter((t) => t.passengerId === p.id && t.status !== "cancelled").length,
     closed: Boolean(p.closedAt),
@@ -77,7 +90,10 @@ export async function listClients(q: string): Promise<ClientRow[]> {
         phone: c.coordinatorPhone,
         passengers: active.length,
         travellingSoon: new Set(soon.map((t) => t.passengerId)).size,
-        documentIssues: active.filter((p) => isDocumentIssue(toPassengerRow(p, data, today).document.status)).length,
+        documentIssues: active.filter((p) => {
+          const row = toPassengerRow(p, data, today);
+          return isDocumentIssue(row.document.status) || row.entryIssues > 0;
+        }).length,
       };
     });
 }
@@ -102,11 +118,11 @@ export const getClient = cache(async (id: string): Promise<ClientDetail | null> 
 
   // Documents needing attention, worst first: expired, missing, then expiring soon.
   const order = { expired: 0, missing: 1, expiring_soon: 2 } as Record<string, number>;
-  const alerts = rows
+  const main: ClientDetail["alerts"] = rows
     .filter((r) => !r.closed && isDocumentIssue(r.document.status))
-    .sort((a, b) => order[a.document.status] - order[b.document.status] || (a.document.expiresOn ?? "").localeCompare(b.document.expiresOn ?? ""))
     .map((r) => ({
-      id: r.id,
+      id: `${r.id}-main`,
+      passengerId: r.id,
       passengerName: r.name,
       account: client.name,
       isCustomer: false,
@@ -114,6 +130,19 @@ export const getClient = cache(async (id: string): Promise<ClientDetail | null> 
       expiresOn: r.document.expiresOn,
       status: r.document.status,
     }));
+  const entries: ClientDetail["alerts"] = active.flatMap((p) =>
+    entryAlerts(data, today, p.id).map((e) => ({
+      id: e.id,
+      passengerId: p.id,
+      passengerName: p.fullName,
+      account: client.name,
+      isCustomer: false,
+      documentType: entryLabel(e),
+      expiresOn: e.expiresOn,
+      status: e.status as "expired" | "expiring_soon",
+    })),
+  );
+  const alerts = [...main, ...entries].sort((a, b) => order[a.status] - order[b.status] || (a.expiresOn ?? "").localeCompare(b.expiresOn ?? ""));
 
   return {
     id: client.id,
@@ -123,26 +152,72 @@ export const getClient = cache(async (id: string): Promise<ClientDetail | null> 
     stats: {
       active: active.length,
       travellingSoon: new Set(upcoming.filter((t) => t.daysToDeparture <= SOON_DAYS).map((t) => t.passengerId)).size,
-      documentIssues: alerts.length,
+      documentIssues: new Set(alerts.map((a) => a.passengerId)).size,
       closed: mine.length - active.length,
     },
     passengers: rows,
+    compliance: active.map((p) => ({
+      id: p.id,
+      name: p.fullName,
+      category: categoryOf(p),
+      passport: travelCell(data, today, p.id, "passport"),
+      ghanaCard: travelCell(data, today, p.id, "ghana_card"),
+      visa: entryCell(data, today, p.id, "visa"),
+      permit: entryCell(data, today, p.id, "permit"),
+    })),
     upcoming,
     alerts,
   };
 });
 
+// ---------- Compliance report ----------
+
+// The person's current passport or Ghana Card, if one is on file.
+function travelCell(data: Records, today: Date, passengerId: string, type: "passport" | "ghana_card"): ComplianceCell {
+  const doc = primaryDocument(data.documents.filter((d) => d.passengerId === passengerId && d.type === type));
+  return doc ? { status: documentStatus(doc, today, data.rules), expiresOn: doc.expiresOn } : null;
+}
+
+// The visa or permit of theirs that lasts longest, if any is on file.
+function entryCell(data: Records, today: Date, passengerId: string, kind: EntryKind): ComplianceCell {
+  const best = data.entryDocuments.filter((e) => e.passengerId === passengerId && e.kind === kind).sort((a, b) => b.expiresOn.localeCompare(a.expiresOn))[0];
+  // Judged on its own, so the longest-lasting one is never shown as replaced.
+  return best ? { status: entryStatus(best, [], today) as "valid" | "expiring_soon" | "expired", expiresOn: best.expiresOn } : null;
+}
+
 // ---------- passengers and customers ----------
 
-/** The Passengers page: everyone, client passengers and customers, searchable by name, client or document type. */
-export async function listPassengers(q: string, page: number): Promise<PassengerPage> {
+/** The Personnel page: everyone, by group, searchable by name, company, nationality or document type. */
+export async function listPassengers(q: string, page: number, tab: PersonnelTab): Promise<PassengerPage & { counts: Record<PersonnelTab, number> }> {
   const { data, today } = await loadRecords("accounts");
-  const rows = data.passengers
+  const found = data.passengers
     .map((p) => toPassengerRow(p, data, today))
-    .filter((r) => matches(q, r.name, r.clientName, r.isCustomer ? "Customer" : undefined, r.document.label))
+    .filter((r) => matches(q, r.name, r.clientName, r.nationality, r.isCustomer ? "Walk-in" : undefined, r.document.label))
     // Open profiles first, then closed ones.
     .sort((a, b) => Number(a.closed) - Number(b.closed));
-  return paginate(rows, page);
+  const count = (c: PersonnelTab) => found.filter((r) => r.category === c).length;
+  return {
+    ...paginate(tab === "all" ? found : found.filter((r) => r.category === tab), page),
+    counts: { all: found.length, expatriate: count("expatriate"), local: count("local"), walk_in: count("walk_in") },
+  };
+}
+
+/**
+ * The profile that holds an exact passport or Ghana Card number, for the search box.
+ * The database compares the number; it is never read back, and partial numbers find nothing.
+ */
+export async function findByDocumentNumber(typed: string): Promise<{ id: string; isCustomer: boolean } | null> {
+  const { data } = await loadRecords("accounts");
+  const supabase = await createUserClient();
+  for (const type of ["passport", "ghana_card"] as const) {
+    const number = tidyDocumentNumber(type, typed);
+    if (!isValidDocumentNumber(type, number)) continue;
+    const { data: holder, error } = await supabase.rpc("document_number_holder", { p_type: type, p_number: number });
+    if (error) console.error("findByDocumentNumber failed", { code: error.code });
+    const person = data.passengers.find((p) => p.id === holder);
+    if (person) return { id: person.id, isCustomer: person.accountType === "customer" };
+  }
+  return null;
 }
 
 /** The Customers page: private customers only, searchable by name or phone. */
@@ -163,12 +238,16 @@ export const getPassenger = cache(async (id: string): Promise<PassengerDetail | 
   const p = data.passengers.find((x) => x.id === id);
   if (!p) return null;
 
-  const trips = data.trips.filter((t) => t.passengerId === id).map((t) => toTripRow(t, data, today));
+  const mine = data.trips.filter((t) => t.passengerId === id);
+  const trips = mine.map((t) => toTripRow(t, data, today));
+  const group = categoryOf(p);
   return {
     id: p.id,
     fullName: p.fullName,
     isCustomer: p.accountType === "customer",
     client: p.clientId && p.clientName ? { id: p.clientId, name: p.clientName } : undefined,
+    category: p.category,
+    whereabouts: group && !p.closedAt ? whereabouts(group, mine, today) : undefined,
     dateOfBirth: p.dateOfBirth,
     sex: p.sex,
     nationality: p.nationality,
@@ -182,6 +261,10 @@ export const getPassenger = cache(async (id: string): Promise<PassengerDetail | 
       .filter((d) => d.passengerId === id)
       .sort((a, b) => b.uploadedAt.localeCompare(a.uploadedAt))
       .map((d) => ({ id: d.id, type: DOCUMENT_TYPE_LABEL[d.type], uploadedAt: d.uploadedAt, expiresOn: d.expiresOn, status: documentStatus(d, today, data.rules) })),
+    entryDocuments: data.entryDocuments
+      .filter((e) => e.passengerId === id)
+      .sort((a, b) => b.expiresOn.localeCompare(a.expiresOn))
+      .map((e) => ({ id: e.id, kind: e.kind, label: entryLabel(e), numberMasked: e.numberMasked, issuedOn: e.issuedOn, expiresOn: e.expiresOn, status: entryStatus(e, data.entryDocuments, today), hasFile: e.hasFile })),
     isStaffAdmin: staff.role === "staff_admin",
     canDelete: staff.role === "staff_admin" || staff.role === "staff",
   };

@@ -10,7 +10,7 @@ Allow about 1 hour for Parts 1 to 7.
 
 Think of the system as three pieces:
 
-1. **The screens.** This is what staff see in the browser: sign-in, Dashboard and Trips. The code lives on your computer in `C:\Users\MacOS\Desktop\fml-ticketing-portal`.
+1. **The screens.** This is what staff see in the browser: sign-in, Home and Travel. The code lives on your computer in `C:\Users\MacOS\Desktop\fml-ticketing-portal`.
 2. **Supabase.** This is an online service that does two jobs for us:
    - **The database:** where passengers, travel documents and trips are stored.
    - **The login service:** it checks passwords and authenticator codes.
@@ -31,7 +31,7 @@ Extra protections:
 | Someone types the wrong password 5 times | The account is locked for 10 minutes. After the 4th wrong try they get a warning. |
 | Someone types an email that does not exist | They get the same message as a wrong password ("Invalid email or password."), so an attacker cannot find out which emails are real. |
 | A staff member is idle for 30 minutes | They are signed out automatically. |
-| A staff member loses their phone | There are no backup codes. A Staff Admin or IT opens **Staff and access → Manage → Reset verification**. They set up Microsoft Authenticator again on the new phone at their next sign-in. |
+| A staff member loses their phone | There are no backup codes. A Staff Admin or IT opens **User management → Manage → Reset verification**. They set up Microsoft Authenticator again on the new phone at their next sign-in. |
 | A staff member forgets their password | They click "Forgot password?" and get an email link. The link works once and lasts 30 minutes. |
 | A new staff member signs in for the first time | 1) They choose their own password, 2) they set up Microsoft Authenticator. |
 
@@ -40,7 +40,7 @@ Extra protections:
 | Role | Can see |
 |---|---|
 | **Staff Admin** | Everything. |
-| **Staff** | Day-to-day travel work (Dashboard, Trips, passengers, documents). Not the admin areas (activity log, data retention). |
+| **Staff** | Day-to-day travel work (Home, Travel, personnel, documents). Not the admin areas (activity log, data retention). |
 | **IT** | Only technical areas (activity log, settings). Never passenger, passport or trip information. |
 
 ### Words you will see
@@ -142,7 +142,8 @@ The screens need to know the address of your Supabase project and its keys.
    Then `supabase/migrations/20261222000003_staff_access.sql` (Staff Admins and IT manage staff accounts).
    Then `supabase/migrations/20261222000004_activity_log_it_only.sql` (only IT can read the activity log).
    Then `supabase/migrations/20261222000005_settings.sql` (Settings: document rules, sign-in security, staff phone numbers).
-   Then `supabase/migrations/20261222000006_delete_and_files.sql` (open stored files; Staff Admins delete documents and passengers).
+   Then `supabase/migrations/20261222000006_delete_and_files.sql` (open stored files; Staff Admins and Staff delete documents and people).
+   Then `supabase/migrations/20261225000001_personnel_visas.sql` (Expatriates and Local, visas and work permits).
 6. **Skip `supabase/seed.sql`.** It adds pretend passengers and trips, and the system should start empty.
 
 **Check:** open **Table Editor** in the left menu. You should see tables such as `passengers`, `trips`, `travel_documents`, `staff_profiles` and `activity_log`.
@@ -232,7 +233,7 @@ A login on its own has no access. The system only lets someone in if they also h
 
 If it says 0 rows, the email does not match the one in step 5a exactly. Check spelling.
 
-Only the first Staff Admin is added this way. Everyone else is added in the app: **Staff and access → Add staff** (open to Staff Admins and IT). The app shows a temporary password once; give it to the person in person or by phone.
+Only the first Staff Admin is added this way. Everyone else is added in the app: **User management → Add staff** (open to Staff Admins and IT). The app shows a temporary password once; give it to the person in person or by phone.
 
 **Why the full name matters:** passwords that contain parts of the person's name are refused, so type the name correctly.
 
@@ -268,14 +269,14 @@ Before you start: install **Microsoft Authenticator** on your phone (free, App S
    - Type the 6-digit code the app shows. Click **Verify and continue**.
 4. You go straight to the dashboard.
 
-**You should see:** an empty Dashboard (no trips yet), and your name and "Staff Admin" at the bottom of the menu.
+**You should see:** an empty Home screen (no flights yet), and your name and "Staff Admin" at the bottom of the menu.
 
 ### Quick tests (5 minutes)
 Try each one and note what happens:
 
 - [ ] Click **Sign out** (bottom of the menu). Sign in again: email, password, then the code from your phone.
 - [ ] Type a wrong password 4 times. On the 4th you should see a warning. (Don't do a 5th unless you want to wait 10 minutes.) Then sign in correctly.
-- [ ] Click a coloured readiness pill on the Dashboard. A box explains the 3 checks.
+- [ ] Click a coloured readiness pill on Home. A box explains the 3 checks.
 - [ ] Open **Trips** and click the different filters.
 
 ---
@@ -299,7 +300,7 @@ These are needed before going live. Claude will walk you through each one when i
 2. **Hosting on Cloudflare**, so staff can open the system from a web address instead of your computer.
 3. **Change the addresses** in Part 4d and `.env.local` to the real web address.
 4. **Supabase paid plan** (recommended) for daily backups and leaked-password protection.
-5. ~~The Staff screen~~ Done: **Staff and access** (Staff Admins and IT).
+5. ~~The Staff screen~~ Done: **User management** (Staff Admins and IT).
 
 ---
 
@@ -312,6 +313,6 @@ These are needed before going live. Claude will walk you through each one when i
 | "Invalid email or password" with the right password | Check the user was created with **Auto Confirm User** ticked (Part 5a). |
 | "Account locked" | Wait 10 minutes. Or in Table Editor, open `sign_in_attempts` and delete its rows. |
 | The authenticator code is always "incorrect" | Make sure the phone's clock is set automatically (phone Settings → Date & time → automatic). |
-| Lost phone | In the app: **Staff and access → Manage → Reset verification**. If nobody can sign in: in Supabase **Authentication → Users**, open the person and remove their MFA factor. |
+| Lost phone | In the app: **User management → Manage → Reset verification**. If nobody can sign in: in Supabase **Authentication → Users**, open the person and remove their MFA factor. |
 | The reset email never arrives | Check junk mail. Remember Part 4f: the built-in sender is limited. |
 | A red error in the SQL Editor | Copy the error text (never the keys) and send it to Claude. |

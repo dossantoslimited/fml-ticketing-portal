@@ -7,6 +7,9 @@ Staff application for corporate travel and travel-document management. Built wit
 Built so far:
 
 - Design tokens and shared building blocks; app shell with a role-based menu and sign-out.
+- Wording follows the agency's earlier app (Home, Personnel, Walk-ins, Travel, Document hub). Addresses did not change: Personnel is `/passengers`, Walk-ins is `/customers`, Travel is `/trips`, batch upload is `/imports`.
+- Personnel groups: Expatriate and Local are stored on the person; a private customer is a Walk-in. Personnel status on Home is worked out from flights (`src/domain/personnel.ts`) and says "Not known" rather than guess.
+- Visas and permits (`entry_documents` table) sit on each profile. They warn 3 months before expiry and do not affect travel readiness.
 - Dashboard (`/`) and Trips (`/trips?view=d3|d14|upcoming|past|cancelled`), now reading Supabase.
 - Travel readiness rules (`src/domain/readiness.ts`) and the `ReadinessPill` with its checks popover.
 - Database: tables, row-level security, append-only activity log and sign-in lockout (`supabase/migrations`), with a rollback script (`supabase/rollback`) and fictional sample data (`supabase/seed.sql`).
@@ -40,9 +43,9 @@ New to this? Follow the plain-language, step-by-step version instead: [docs/setu
    select id, 'Full Name', 'staff_admin' from auth.users where email = 'their.work@email';
    ```
 
-   On first sign-in they choose their own password, and set up Microsoft Authenticator. Further staff are added in the app: **Staff and access → Add staff** (Staff Admin or IT).
+   On first sign-in they choose their own password, and set up Microsoft Authenticator. Further staff are added in the app: **User management → Add staff** (Staff Admin or IT).
 
-To undo, run the files in `supabase/rollback/` newest first (`20261222000006…`, `20261222000005…`, `20261222000004…`, `20261222000003…`, `20261222000002…`, `20261222000001…`, `20261221000003…`, `20261221000002…`, `20261221000001…`, then `20261217000002…`, then `20261217000001…`). The core rollback deletes all data in these tables.
+To undo, run the files in `supabase/rollback/` newest first (`20261225000001…`, `20261222000006…`, `20261222000005…`, `20261222000004…`, `20261222000003…`, `20261222000002…`, `20261222000001…`, `20261221000003…`, `20261221000002…`, `20261221000001…`, then `20261217000002…`, then `20261217000001…`). The core rollback deletes all data in these tables.
 
 Database access tests (`supabase/tests/rls.test.sql`) run with `npx supabase test db`, which needs Docker or a linked project.
 
@@ -116,5 +119,9 @@ The 6-month minimum and 1-month warning margin are constants for now and become 
 - Photos and PDFs are read automatically (PDFs: first page only, turned into a picture by PDF.js in the browser). Reading quality depends on the photo: glare and blur make it fail, and staff then type the details.
 - Stored document files cannot yet be opened again from a profile; reminders ("Send reminder") come with the Reminders slice.
 - Reopening a closed profile from the screen is not built yet (the database already allows it for Staff Admins).
-- Password reset links from Staff and access use Supabase's built-in email sender, which sends only a few emails an hour until custom SMTP is set up.
+- Password reset links from User management use Supabase's built-in email sender, which sends only a few emails an hour until custom SMTP is set up.
 - Data screens load all rows and filter on the server; paging and SQL-side filtering come as data grows.
+
+## Going live
+
+See [docs/going-live.md](docs/going-live.md) for putting the portal on Cloudflare. `npm run cf:preview` runs the Cloudflare version on your computer (needs Node 22.19 or newer).

@@ -9,7 +9,7 @@ export type ActivityGroup = "sign_in" | "staff" | "accounts" | "documents" | "tr
 export const ACTIVITY_GROUPS: { id: ActivityGroup; label: string; prefixes: string[] }[] = [
   { id: "sign_in", label: "Sign-in and security", prefixes: ["auth."] },
   { id: "staff", label: "Staff accounts, roles and settings", prefixes: ["staff.", "settings."] },
-  { id: "accounts", label: "Clients and passengers", prefixes: ["client.", "passenger.", "customer."] },
+  { id: "accounts", label: "Clients and personnel", prefixes: ["client.", "passenger.", "customer."] },
   { id: "documents", label: "Documents", prefixes: ["document."] },
   { id: "trips", label: "Trips", prefixes: ["trip."] },
 ];
@@ -34,13 +34,17 @@ const ACTION_LABEL: Record<string, string> = {
   "staff.reactivated": "Account reactivated",
   "client.registered": "Client registered",
   "client.coordinator_updated": "Client coordinator updated",
-  "passenger.added": "Passenger added",
-  "customer.added": "Customer added",
-  "passenger.contact_updated": "Contact details updated",
+  "passenger.added": "Personnel added",
+  "customer.added": "Walk-in added",
+  "passenger.contact_updated": "Personal details updated",
   "passenger.closed": "Profile closed",
   "passenger.reopened": "Profile reopened",
-  "passenger.deleted": "Passenger deleted",
+  "trip.imported": "Trip imported from an itinerary",
+  "passenger.deleted": "Personnel deleted",
   "document.deleted": "Document deleted",
+  "document.visa_added": "Visa added",
+  "document.permit_added": "Permit added",
+  "document.visa_permit_deleted": "Visa or permit deleted",
   "document.verified": "Document verified and saved",
   "trip.added": "Trip added",
   "trip.changed": "Trip changed",
@@ -58,7 +62,7 @@ export type Outcome = "success" | "failed";
 export const outcomeOf = (action: string): Outcome => (FAILED.has(action) ? "failed" : "success");
 
 const RECORD_TYPE: Record<string, { label: string; prefix: string }> = {
-  passenger: { label: "Passenger", prefix: "PAX" },
+  passenger: { label: "Personnel", prefix: "PAX" },
   trip: { label: "Trip", prefix: "TRP" },
   client: { label: "Client", prefix: "CLI" },
   staff: { label: "Staff account", prefix: "USR" },

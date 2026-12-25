@@ -61,7 +61,7 @@ export function PersonStep({
       <Card aria-label="Step 1: person" className="flex flex-wrap items-center gap-x-6 gap-y-2 p-4">
         <span className="flex items-center gap-2">
           <span className="text-[13px] text-muted">Account type</span>
-          <Chip tone={chosen.kind === "client" ? "co" : "ind"}>{chosen.kind === "client" ? "Passenger" : "Customer"}</Chip>
+          <Chip tone={chosen.kind === "client" ? "co" : "ind"}>{chosen.kind === "client" ? "Client personnel" : "Walk-in"}</Chip>
         </span>
         {chosen.clientName ? (
           <span className="flex items-center gap-2">
@@ -70,7 +70,7 @@ export function PersonStep({
           </span>
         ) : null}
         <span className="flex items-center gap-2">
-          <span className="text-[13px] text-muted">{chosen.kind === "client" ? "Passenger" : "Customer"}</span>
+          <span className="text-[13px] text-muted">{chosen.kind === "client" ? "Personnel" : "Walk-in"}</span>
           <strong>{chosen.name}</strong>
         </span>
         <button type="button" onClick={() => onChoose(null)} className="ml-auto cursor-pointer text-sm font-semibold text-action underline">
@@ -83,7 +83,7 @@ export function PersonStep({
   const passenger = client?.passengers.find((p) => p.id === passengerId);
   const customer = choices.customers.find((p) => p.id === customerId);
   const isNew = kind === "customer" && customerId === "new-customer";
-  const phoneProblem = isNew && !isValidPhone(phone.trim()) ? "Enter the customer's phone number with its country code, for example +233 24 410 2271." : "";
+  const phoneProblem = isNew && !isValidPhone(phone.trim()) ? "Enter the traveller's phone number with its country code, for example +233 24 410 2271." : "";
   const ready = kind === "client" ? Boolean(client && passenger) : (isNew && !phoneProblem) || Boolean(customer);
 
   const confirm = () => {
@@ -92,7 +92,7 @@ export function PersonStep({
     if (kind === "client" && client && passenger) {
       onChoose({ kind, clientId: client.id, clientName: client.name, passengerId: passenger.id, name: passenger.name, person: passenger });
     } else if (kind === "customer") {
-      onChoose(customer ? { kind, passengerId: customer.id, name: customer.name, person: customer } : { kind, passengerId: "new-customer", name: "New customer, from the document", phone: phone.trim() });
+      onChoose(customer ? { kind, passengerId: customer.id, name: customer.name, person: customer } : { kind, passengerId: "new-customer", name: "New walk-in, from the document", phone: phone.trim() });
     }
   };
 
@@ -100,8 +100,8 @@ export function PersonStep({
     <Card aria-label="Step 1: person" className="flex flex-col gap-4 border-[1.5px] border-action p-5">
       <h2 className="text-lg font-semibold">1. Who is this document for?</h2>
       <div role="group" aria-label="Account type" className="flex flex-wrap gap-2">
-        <Segment on={kind === "client"} onClick={() => setKind("client")}>Passenger</Segment>
-        <Segment on={kind === "customer"} onClick={() => setKind("customer")}>Customer</Segment>
+        <Segment on={kind === "client"} onClick={() => setKind("client")}>Client personnel</Segment>
+        <Segment on={kind === "customer"} onClick={() => setKind("customer")}>Walk-in</Segment>
       </div>
 
       <div className="flex flex-wrap items-end gap-3.5">
@@ -125,7 +125,7 @@ export function PersonStep({
               </label>
               {client?.passengers.length ? (
                 <label className="flex min-w-[220px] flex-col gap-1.5 text-[13px] font-semibold text-ink">
-                  Passenger
+                  Personnel
                   <select className={inputClass} value={passengerId} onChange={(e) => setPassengerId(e.target.value)}>
                     {client.passengers.map((p) => (
                       <option key={p.id} value={p.id}>{p.name}</option>
@@ -133,11 +133,11 @@ export function PersonStep({
                   </select>
                 </label>
               ) : (
-                <p className="text-[13px] text-muted">{client?.name} has no passengers yet.</p>
+                <p className="text-[13px] text-muted">{client?.name} has no personnel yet.</p>
               )}
               {client ? (
                 <Link href={`/clients/${client.id}/passengers/new`} className="pb-2.5 text-sm font-semibold">
-                  Register a passenger
+                  Add new personnel
                 </Link>
               ) : null}
             </>
@@ -148,9 +148,9 @@ export function PersonStep({
           )
         ) : (
           <label className="flex min-w-[260px] flex-col gap-1.5 text-[13px] font-semibold text-ink">
-            Customer
+            Walk-in
             <select className={inputClass} value={customerId} onChange={(e) => setCustomerId(e.target.value)}>
-              <option value="new-customer">New customer (created from the document)</option>
+              <option value="new-customer">New walk-in (created from the document)</option>
               {choices.customers.map((p) => (
                 <option key={p.id} value={p.id}>{p.name}</option>
               ))}

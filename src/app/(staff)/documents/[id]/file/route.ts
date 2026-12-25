@@ -13,7 +13,10 @@ export async function GET(request: NextRequest, { params }: RouteContext<"/docum
 
   const supabase = await createUserClient();
   const { data: doc } = await supabase.from("travel_documents").select("storage_path").eq("id", id).maybeSingle();
-  const folder = typeof doc?.storage_path === "string" ? doc.storage_path : "";
+  // Not a passport or Ghana Card: it may be a visa or permit.
+  const { data: entry } = doc ? { data: null } : await supabase.from("entry_documents").select("storage_path").eq("id", id).maybeSingle();
+  const path = doc?.storage_path ?? entry?.storage_path;
+  const folder = typeof path === "string" ? path : "";
   if (!folder) return new NextResponse("No file is stored for this document.", { status: 404 });
 
   const bucket = supabase.storage.from("travel-documents");

@@ -42,7 +42,7 @@ async function Intake({ searchParams }: { searchParams: PageProps<"/intake">["se
       cancelHref = `/${client ? "passengers" : "customers"}/${person.id}`;
     }
   } else if (sp.customer === "new") {
-    initial = { kind: "customer", passengerId: "new-customer", name: "New customer, from the document" };
+    initial = { kind: "customer", passengerId: "new-customer", name: "New walk-in, from the document" };
     cancelHref = "/customers";
   }
 

@@ -48,3 +48,8 @@ e2e/.auth/
 
 # Document-reading engine, copied from node_modules by scripts/copy-ocr-assets.mjs
 /public/ocr/
+
+# Cloudflare build output and local secrets
+.open-next/
+.wrangler/
+.dev.vars*

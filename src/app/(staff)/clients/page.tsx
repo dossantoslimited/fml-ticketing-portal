@@ -28,7 +28,7 @@ async function ClientsContent({ searchParams }: { searchParams: PageProps<"/clie
 
   return (
     <>
-      <PageHeader title="Clients" actions={registering ? null : <ButtonLink href="/clients?register=1" variant="primary">Register client</ButtonLink>} />
+      <PageHeader title="Clients" sub="Select a client to manage their personnel." actions={registering ? null : <ButtonLink href="/clients?register=1" variant="primary">Register client</ButtonLink>} />
       <div className="flex flex-wrap items-start gap-5">
         <Card className="flex min-w-0 flex-[999_1_600px] flex-col">
           <div className="border-b border-line px-4 py-3">
@@ -40,7 +40,7 @@ async function ClientsContent({ searchParams }: { searchParams: PageProps<"/clie
                 <tr>
                   <th scope="col" className={cn(th, "w-[28%]")}>Client</th>
                   <th scope="col" className={cn(th, "w-[26%]")}>Coordinator</th>
-                  <th scope="col" className={cn(th, "w-[14%] text-right")}>Passengers</th>
+                  <th scope="col" className={cn(th, "w-[14%] text-right")}>Personnel</th>
                   <th scope="col" className={cn(th, "w-[14%] text-right")}>Travelling within 14 days</th>
                   <th scope="col" className={cn(th, "w-[18%] text-right")}>Document issues</th>
                 </tr>

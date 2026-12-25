@@ -5,7 +5,7 @@ import { PassengerProfile } from "@/components/accounts/passenger-profile";
 import { ProfileSkeleton } from "@/components/accounts/profile-skeleton";
 import { getPassenger } from "@/data/accounts";
 
-export const metadata: Metadata = { title: "Passenger" };
+export const metadata: Metadata = { title: "Personnel" };
 
 // A client passenger's profile. Customers have their own address under /customers.
 export default function PassengerPage({ params }: PageProps<"/passengers/[id]">) {

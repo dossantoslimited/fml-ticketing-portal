@@ -6,6 +6,7 @@ import { useState } from "react";
 import { Logo } from "@/components/brand/logo";
 import { canAccess, type StaffRole } from "@/domain/auth-policy";
 import { cn } from "@/lib/format";
+import { searchPersonnel } from "@/server/accounts/search";
 import { signOut } from "@/server/auth/actions/sign-out";
 import { NAV_GROUPS } from "./nav-items";
 
@@ -27,7 +28,7 @@ export function Sidebar({ userName, userRole, role }: { userName: string; userRo
       <div className="flex flex-col gap-4 px-3.5 py-2.5 lg:h-screen lg:overflow-y-auto lg:py-5">
         {/* Logo, and the Menu button that only appears on narrow screens. */}
         <div className="flex items-center gap-2.5">
-          <Link href="/" aria-label="Fourche Maline Ticketing System, go to dashboard" className="px-1.5 no-underline">
+          <Link href="/" aria-label="Fourche Maline Ticketing System, go to Home" className="px-1.5 no-underline">
             <Logo tone="light" />
           </Link>
           <button
@@ -45,20 +46,26 @@ export function Sidebar({ userName, userRole, role }: { userName: string; userRo
         </div>
 
         <div id="main-menu" className={cn("flex-1 flex-col gap-4 pb-2.5 lg:flex lg:pb-0", menuOpen ? "flex" : "hidden")}>
-          {/* Search box: visible for the layout, switched on in a later slice. */}
-          <label className="flex min-h-[38px] items-center gap-2 rounded-lg border border-nav-field-line bg-nav-field px-2.5 opacity-60" title="Search arrives in a later slice">
+          {/* Finds a person by name or company, or by an exact passport or Ghana Card number. */}
+          {role && canAccess(role, "accounts") ? (
+          <form action={searchPersonnel} role="search" onSubmit={() => setMenuOpen(false)}>
+          <label className="flex min-h-[38px] items-center gap-2 rounded-lg border border-nav-field-line bg-nav-field px-2.5 focus-within:border-nav-sub">
             <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#9AA8BC" strokeWidth={2} strokeLinecap="round">
               <circle cx="11" cy="11" r="7" />
               <path d="m20 20-3.5-3.5" />
             </svg>
             <input
               type="search"
-              disabled
-              aria-label="Search passengers, customers, clients and document numbers (not available yet)"
-              placeholder="Search name, client, doc no."
+              name="q"
+              maxLength={100}
+              autoComplete="off"
+              aria-label="Search any personnel by name, company or passport number"
+              placeholder="Name, company, passport"
               className="min-w-0 flex-1 border-0 bg-transparent text-[13px] text-white outline-none placeholder:text-nav-sub"
             />
           </label>
+          </form>
+          ) : null}
 
           {/* Menu groups and their entries. */}
           {groups.map((group) => (

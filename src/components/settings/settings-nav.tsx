@@ -9,15 +9,15 @@ const SECTIONS: { group: string; items: { label: string; href: string; area: Are
   {
     group: "Your settings",
     items: [
-      { label: "General", href: "/settings", area: "settings" },
+      { label: "My account", href: "/settings", area: "settings" },
       { label: "Password and verification", href: "/settings/security", area: "settings" },
     ],
   },
   {
-    group: "Agency settings",
+    group: "Company settings",
     items: [
       { label: "Document rules", href: "/settings/rules", area: "agency_settings" },
-      { label: "Staff and access", href: "/settings/staff", area: "staff_accounts" },
+      { label: "User management", href: "/settings/staff", area: "staff_accounts" },
       { label: "Sign-in security", href: "/settings/sign-in", area: "agency_settings" },
     ],
   },

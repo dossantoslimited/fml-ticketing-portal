@@ -8,19 +8,21 @@ import { cn, formatDateTime } from "@/lib/format";
 const STATUS = { booked: "Booked", completed: "Completed", cancelled: "Cancelled" } as const;
 
 // Readiness cell: the pill for booked trips, "Not needed" for past or cancelled ones.
+const hasLeft = (r: TripRow) => r.status === "booked" && r.daysToDeparture < 0;
+
 function Readiness({ row }: { row: TripRow }) {
   if (!row.readiness) return <span className="text-[13px] text-muted">Not needed</span>;
   return <ReadinessPill passengerName={row.passengerName} route={row.route} departsAt={row.departsAt} readiness={row.readiness} />;
 }
 
-/** Upcoming travel on the dashboard. */
+/** Upcoming flights on Home. */
 export function UpcomingTravelTable({ rows }: { rows: TripRow[] }) {
   return (
-    <TableWrap label="Upcoming travel">
+    <TableWrap label="Upcoming flights">
       <thead>
         <tr>
           <th scope="col" className={cn(th, "w-[18%]")}>Passenger</th>
-          <th scope="col" className={cn(th, "w-[18%]")}>Account</th>
+          <th scope="col" className={cn(th, "w-[18%]")}>Company</th>
           <th scope="col" className={cn(th, "w-[12%]")}>Route</th>
           <th scope="col" className={cn(th, "w-[14%]")}>Departure</th>
           <th scope="col" className={cn(th, "w-[14%]")}>Arrives</th>
@@ -48,12 +50,12 @@ export function UpcomingTravelTable({ rows }: { rows: TripRow[] }) {
 /** Full trips list. */
 export function TripsTable({ rows }: { rows: TripRow[] }) {
   return (
-    <TableWrap label="Trips">
+    <TableWrap label="Travel">
       <thead>
         <tr>
           <th scope="col" className={cn(th, "w-[17%]")}>Passenger</th>
-          <th scope="col" className={cn(th, "w-[16%]")}>Account</th>
-          <th scope="col" className={cn(th, "w-[15%]")}>Journey</th>
+          <th scope="col" className={cn(th, "w-[16%]")}>Company</th>
+          <th scope="col" className={cn(th, "w-[15%]")}>Route</th>
           <th scope="col" className={cn(th, "w-[14%]")}>Departs</th>
           <th scope="col" className={cn(th, "w-[8%] text-right")}>Days to departure</th>
           <th scope="col" className={cn(th, "w-[12%]")}>Status</th>
@@ -69,7 +71,7 @@ export function TripsTable({ rows }: { rows: TripRow[] }) {
               <div className="flex flex-col gap-0.5">
                 <strong className="font-semibold">{r.route}</strong>
                 <span className="text-xs text-muted">{r.flight}</span>
-                {r.status === "booked" ? (
+                {r.status === "booked" && !hasLeft(r) ? (
                   <Link href={`/trips/${r.id}`} className="text-xs font-semibold" aria-label={`Change or cancel trip ${r.route} for ${r.passengerName}`}>
                     Change or cancel
                   </Link>
@@ -77,12 +79,12 @@ export function TripsTable({ rows }: { rows: TripRow[] }) {
               </div>
             </td>
             <td className={td}>{formatDateTime(r.departsAt)}</td>
-            <td className={cn(td, "text-right font-bold", r.status === "booked" && r.daysToDeparture <= 3 ? "text-bad" : "text-body")}>
-              {r.status === "booked" ? r.daysToDeparture : <span aria-label="Not applicable">—</span>}
+            <td className={cn(td, "text-right font-bold", r.status === "booked" && !hasLeft(r) && r.daysToDeparture <= 3 ? "text-bad" : "text-body")}>
+              {r.status === "booked" && !hasLeft(r) ? r.daysToDeparture : <span aria-label="Not applicable">—</span>}
             </td>
             <td className={td}>
               <span className={cn("inline-flex rounded-md px-2 py-0.5 text-xs font-semibold", r.status === "cancelled" ? "bg-bad-bg text-bad" : "bg-na-bg text-na")}>
-                {STATUS[r.status]}
+                {hasLeft(r) ? "Departed" : STATUS[r.status]}
               </span>
             </td>
             <td className={td}><Readiness row={r} /></td>

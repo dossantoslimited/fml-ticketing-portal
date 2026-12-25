@@ -1,9 +1,10 @@
 import "server-only";
 import { isDocumentIssue } from "@/domain/accounts";
 import { addMonths, toDateOnly } from "@/domain/readiness";
-import { documentStatus } from "@/domain/documents";
+import { DOCUMENT_TYPE_LABEL, documentStatus } from "@/domain/documents";
+import { entryLabel, entryStatus } from "@/domain/entry-documents";
 import type { DocumentList, DocumentListRow, DocumentTab, ExpiryBand, IntakeChoices, IntakePerson } from "./document-views";
-import { accountOf, loadRecords, type DocumentRecord, type PassengerRecord } from "./records";
+import { accountOf, loadRecords, type DocumentRecord, type EntryRecord, type PassengerRecord } from "./records";
 
 /**
  * Data for the Documents and Document intake screens.
@@ -30,6 +31,8 @@ export async function listDocuments(tab: DocumentTab, band: ExpiryBand | undefin
     holder: p.fullName,
     ...accountOf(p),
     type: d.type,
+    label: DOCUMENT_TYPE_LABEL[d.type],
+    hasFile: true,
     numberMasked: d.numberMasked,
     expiresOn: d.expiresOn,
     status: d.supersededAt ? "superseded" : documentStatus(d, today, data.rules),
@@ -37,11 +40,36 @@ export async function listDocuments(tab: DocumentTab, band: ExpiryBand | undefin
     supersededAt: d.supersededAt,
   });
 
-  // Current documents of people whose profile is open.
-  const current = data.documents.flatMap((d) => {
-    const p = people.get(d.passengerId);
-    return p && !p.closedAt ? [toRow(d, p)] : [];
+  // A visa or permit as the same kind of row. One that a renewal replaced shows as superseded.
+  const toEntryRow = (e: EntryRecord, p: PassengerRecord): DocumentListRow => {
+    const status = entryStatus(e, data.entryDocuments, today);
+    return {
+      id: e.id,
+      passengerId: p.id,
+      holder: p.fullName,
+      ...accountOf(p),
+      type: e.kind,
+      label: entryLabel(e),
+      hasFile: e.hasFile,
+      numberMasked: e.numberMasked,
+      expiresOn: e.expiresOn,
+      status: status === "replaced" ? "superseded" : status,
+      band: status === "replaced" ? undefined : bandOf(e.expiresOn, today),
+    };
+  };
+  const entryRows = data.entryDocuments.flatMap((e) => {
+    const p = people.get(e.passengerId);
+    return p ? [{ row: toEntryRow(e, p), open: !p.closedAt }] : [];
   });
+
+  // Current documents of people whose profile is open.
+  const current = [
+    ...data.documents.flatMap((d) => {
+      const p = people.get(d.passengerId);
+      return p && !p.closedAt ? [toRow(d, p)] : [];
+    }),
+    ...entryRows.filter((e) => e.open && e.row.status !== "superseded").map((e) => e.row),
+  ];
 
   const bandCounts = { expired: 0, "1": 0, "3": 0, "6": 0, "9": 0 } satisfies Record<ExpiryBand, number>;
   for (const r of current) if (r.band) bandCounts[r.band] += 1;
@@ -53,6 +81,7 @@ export async function listDocuments(tab: DocumentTab, band: ExpiryBand | undefin
       const p = people.get(d.passengerId);
       return p ? [toRow(d, p)] : [];
     });
+    rows.push(...entryRows.filter((e) => e.row.status === "superseded").map((e) => e.row));
     rows.sort((a, b) => (b.supersededAt ?? "").localeCompare(a.supersededAt ?? ""));
   } else {
     rows = current.filter((r) => (tab === "action" ? needsAction(r) : r.type === tab)).filter((r) => !band || r.band === band);

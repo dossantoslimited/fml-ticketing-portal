@@ -37,7 +37,7 @@ async function Trip({ params, searchParams }: Pick<PageProps<"/trips/[id]">, "pa
     <>
       <header className="flex flex-col gap-2">
         <BackLink href={back}>{fromProfile ? `Back to ${trip.person.name}` : "Back to trips"}</BackLink>
-        <Breadcrumb trail={[{ label: "Trips", href: "/trips" }, { label: `${trip.person.name}, ${trip.route}` }]} />
+        <Breadcrumb trail={[{ label: "Travel", href: "/trips" }, { label: `${trip.person.name}, ${trip.route}` }]} />
         <h1 className="text-2xl font-bold">{trip.status === "booked" ? "Change trip" : "Trip"}</h1>
         <span className="text-[13px] text-muted">
           {trip.route}, departs {formatDateTime(trip.departsAt)}

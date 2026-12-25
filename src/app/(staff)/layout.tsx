@@ -13,7 +13,7 @@ export default function StaffLayout({ children }: LayoutProps<"/">) {
           <SignedInSidebar />
         </Suspense>
       </div>
-      <main id="content" className="flex min-w-0 flex-1 flex-col gap-5 px-4 pt-5 pb-8 lg:h-screen lg:overflow-y-auto lg:px-8 lg:pt-6 lg:pb-10 [&>*]:flex-none">
+      <main id="content" className="relative flex min-w-0 flex-1 flex-col gap-5 px-4 pt-5 pb-8 lg:h-screen lg:overflow-y-auto lg:px-8 lg:pt-6 lg:pb-10 [&>*]:flex-none">
         {children}
       </main>
     </div>

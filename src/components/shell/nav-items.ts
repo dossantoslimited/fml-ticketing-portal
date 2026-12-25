@@ -34,36 +34,26 @@ export interface NavGroup {
 
 // The full menu, in display order. Each role only sees the entries its area list allows.
 export const NAV_GROUPS: NavGroup[] = [
-  { label: "Overview", items: [{ label: "Dashboard", href: "/", icon: ICON.dashboard, area: "dashboard", ready: true }] },
   {
-    label: "Accounts",
+    label: "Main menu",
     items: [
+      { label: "Home", href: "/", icon: ICON.dashboard, area: "dashboard", ready: true },
       { label: "Clients", href: "/clients", icon: ICON.building, area: "accounts", ready: true },
-      { label: "Passengers", href: "/passengers", icon: ICON.people, area: "accounts", ready: true },
-      { label: "Customers", href: "/customers", icon: ICON.person, area: "accounts", ready: true },
-    ],
-  },
-  {
-    label: "Documents",
-    items: [
+      { label: "Personnel", href: "/passengers", icon: ICON.people, area: "accounts", ready: true },
+      { label: "Walk-ins", href: "/customers", icon: ICON.person, area: "accounts", ready: true },
+      { label: "Travel", href: "/trips", icon: ICON.plane, area: "trips", ready: true },
       { label: "Documents", href: "/documents", icon: ICON.passport, area: "documents", ready: true },
-      { label: "Document intake", href: "/intake", icon: ICON.scan, area: "documents", ready: true },
     ],
   },
   {
-    label: "Travel",
+    label: "Tools",
     items: [
-      { label: "Trips", href: "/trips", icon: ICON.plane, area: "trips", ready: true },
-      { label: "Itinerary imports", href: "/imports", icon: ICON.sheet, area: "imports", ready: false },
-      { label: "Reminders", href: "/reminders", icon: ICON.bell, area: "reminders", ready: false },
-    ],
-  },
-  {
-    label: "Admin",
-    items: [
+      { label: "Upload document", href: "/intake", icon: ICON.scan, area: "documents", ready: true },
+      { label: "Batch upload tickets", href: "/imports", icon: ICON.sheet, area: "imports", ready: true },
+      { label: "Notifications", href: "/reminders", icon: ICON.bell, area: "reminders", ready: false },
       { label: "Retention review", href: "/retention", icon: ICON.archive, area: "retention", ready: false },
       { label: "Activity log", href: "/activity", icon: ICON.activity, area: "activity", ready: true },
-      { label: "Settings", href: "/settings", icon: ICON.settings, area: "settings", ready: true },
     ],
   },
+  { label: "Settings", items: [{ label: "Settings", href: "/settings", icon: ICON.settings, area: "settings", ready: true }] },
 ];

@@ -7,6 +7,8 @@ import type { TripRow } from "@/data/views";
 import { DOCUMENT_STATUS_LABEL } from "@/domain/documents";
 import { cn, formatDate, formatDateTime, formatTime } from "@/lib/format";
 import { BackLink, Breadcrumb, ProfileChip } from "./account-ui";
+import { CategoryLabel, StatusChip, basisText } from "./category-ui";
+import { EntryDocuments } from "./entry-documents";
 import { DeleteDocumentButton, DeletePassengerButton, ReopenButton } from "./delete-controls";
 import { PersonalDetails } from "./personal-details";
 
@@ -16,10 +18,10 @@ import { PersonalDetails } from "./personal-details";
  */
 export function PassengerProfile({ p }: { p: PassengerDetail }) {
   // Where "Back" goes and what the breadcrumb shows.
-  const back = p.client ? { href: `/clients/${p.client.id}`, label: `Back to ${p.client.name}` } : { href: "/customers", label: "Back to customers" };
+  const back = p.client ? { href: `/clients/${p.client.id}`, label: `Back to ${p.client.name}` } : { href: "/customers", label: "Back to walk-ins" };
   const trail = p.client
-    ? [{ label: "Clients", href: "/clients" }, { label: p.client.name, href: `/clients/${p.client.id}` }, { label: "Passengers", href: "/passengers" }, { label: p.fullName }]
-    : [{ label: "Customers", href: "/customers" }, { label: p.fullName }];
+    ? [{ label: "Clients", href: "/clients" }, { label: p.client.name, href: `/clients/${p.client.id}` }, { label: "Personnel", href: "/passengers" }, { label: p.fullName }]
+    : [{ label: "Walk-ins", href: "/customers" }, { label: p.fullName }];
 
   return (
     <>
@@ -29,10 +31,19 @@ export function PassengerProfile({ p }: { p: PassengerDetail }) {
           <Breadcrumb trail={trail} />
           <div className="flex flex-col gap-1.5">
             <h1 className="text-2xl font-bold">{p.fullName}</h1>
-            <span className="flex flex-wrap gap-1.5">
-              {p.client ? <Chip tone="co">{p.client.name}</Chip> : <span className="text-[13px] font-semibold">Customer</span>}
+            <span className="flex flex-wrap items-center gap-1.5">
+              {p.client ? <Chip tone="co">{p.client.name}</Chip> : null}
+              <span className="text-[13px] font-semibold">
+                <CategoryLabel category={p.isCustomer ? "walk_in" : p.category} />
+              </span>
               <ProfileChip closed={Boolean(p.closed)} long />
             </span>
+            {p.whereabouts ? (
+              <span className="flex flex-wrap items-center gap-2 text-[13px] text-muted">
+                <StatusChip status={p.whereabouts.status} />
+                {basisText(p.whereabouts)}
+              </span>
+            ) : null}
           </div>
         </div>
         <div className="flex flex-wrap items-start gap-2">
@@ -42,10 +53,10 @@ export function PassengerProfile({ p }: { p: PassengerDetail }) {
           {p.closed && p.isStaffAdmin ? <ReopenButton passengerId={p.id} /> : null}
           {p.closed ? <ComingSoon label="Upload document" /> : <ButtonLink href={`/intake?passenger=${p.id}`}>Upload document</ButtonLink>}
           {p.closed ? (
-            <ComingSoon label="New trip" primary />
+            <ComingSoon label="Add ticket" primary />
           ) : (
             <ButtonLink href={`/trips?new=1&passenger=${p.id}&from=profile`} variant="primary">
-              New trip
+              Add ticket
             </ButtonLink>
           )}
         </div>
@@ -54,14 +65,16 @@ export function PassengerProfile({ p }: { p: PassengerDetail }) {
       <div className="grid items-start gap-5 [grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr))]">
         <PersonalDetails p={p} upcomingTrips={p.upcoming.length} />
         <Card className="flex flex-col">
-          <CardHeader title="Upcoming trips" />
+          <CardHeader title="Upcoming flights" />
           <div className="flex flex-col gap-2.5 px-4 pb-4">
-            {p.upcoming.length ? p.upcoming.map((t) => <TripCard key={t.id} trip={t} name={p.fullName} />) : <p className="text-muted">No upcoming trips booked.</p>}
+            {p.upcoming.length ? p.upcoming.map((t) => <TripCard key={t.id} trip={t} name={p.fullName} />) : <p className="text-muted">No upcoming flights booked.</p>}
           </div>
         </Card>
       </div>
 
       <Documents rows={p.documents} passengerId={p.id} canDelete={p.canDelete} />
+
+      <EntryDocuments rows={p.entryDocuments} passengerId={p.id} canDelete={p.canDelete} closed={Boolean(p.closed)} />
 
       <div className="grid items-start gap-5 [grid-template-columns:repeat(auto-fit,minmax(min(420px,100%),1fr))]">
         <TripHistory rows={p.history} showClient={Boolean(p.client)} />
@@ -125,11 +138,11 @@ const DOC_TONE = { valid: "ok", expiring_soon: "warn", expired: "bad", not_verif
 function Documents({ rows, passengerId, canDelete }: { rows: PassengerDetail["documents"]; passengerId: string; canDelete: boolean }) {
   return (
     <Card className="flex flex-col">
-      <CardHeader title="Travel documents">
+      <CardHeader title="Passport and Ghana Card">
         <span className="text-[13px] text-muted">Previous documents are retained as superseded records</span>
       </CardHeader>
       {rows.length ? (
-        <TableWrap label="Travel documents">
+        <TableWrap label="Passport and Ghana Card">
           <thead>
             <tr>
               <th scope="col" className={cn(th, "w-[22%]")}>Type</th>
@@ -163,7 +176,7 @@ function Documents({ rows, passengerId, canDelete }: { rows: PassengerDetail["do
           </tbody>
         </TableWrap>
       ) : (
-        <Empty>No travel documents on file yet.</Empty>
+        <Empty>No passport or Ghana Card on file yet.</Empty>
       )}
     </Card>
   );
@@ -176,9 +189,9 @@ const HISTORY = { booked: ["Departed", "na"], completed: ["Completed", "na"], ca
 function TripHistory({ rows, showClient }: { rows: TripRow[]; showClient: boolean }) {
   return (
     <Card className="flex flex-col">
-      <CardHeader title="Trip history" />
+      <CardHeader title="Travel history" />
       {rows.length ? (
-        <TableWrap label="Trip history">
+        <TableWrap label="Travel history">
           <thead>
             <tr>
               <th scope="col" className={cn(th, "w-[34%]")}>Route</th>

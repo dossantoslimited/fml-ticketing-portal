@@ -4,6 +4,8 @@ import { z } from "zod";
 import type { Area } from "@/domain/auth-policy";
 import type { CloseReason, Sex } from "@/domain/accounts";
 import { assessTrip, overallReadiness, toDateOnly } from "@/domain/readiness";
+import { categoryOf, type ClientCategory, type PersonnelCategory } from "@/domain/personnel";
+import type { EntryDocument } from "@/domain/entry-documents";
 import type { AgencyRules } from "@/domain/rules";
 import type { Passenger, TravelDocument, Trip } from "@/domain/types";
 import { requireStaff, type Staff } from "@/lib/auth/session";
@@ -55,6 +57,14 @@ export interface DocumentRecord extends TravelDocument {
   supersededAt?: string;
 }
 
+// A visa or permit, with a masked number.
+export interface EntryRecord extends EntryDocument {
+  numberMasked: string;
+  issuedOn?: string;
+  hasFile: boolean;
+  createdAt: string;
+}
+
 // Everything loaded for one request.
 export interface Records {
   clients: ClientRecord[];
@@ -63,6 +73,8 @@ export interface Records {
   documents: DocumentRecord[];
   /** Documents replaced by a newer one of the same type, kept for the record. */
   superseded: DocumentRecord[];
+  /** Visas and permits, including old ones that a renewal replaced. */
+  entryDocuments: EntryRecord[];
   trips: Trip[];
   /** Agency rules from Settings: passport validity and expiry warnings. */
   rules: AgencyRules;
@@ -82,6 +94,7 @@ const passengerRow = z.object({
   id: z.string(),
   account_type: z.enum(["client", "customer"]),
   client_id: z.string().nullable(),
+  category: z.enum(["expatriate", "local"]).nullable(),
   full_name: z.string(),
   date_of_birth: z.string().nullable(),
   sex: z.enum(["F", "M", "X"]).nullable(),
@@ -105,6 +118,18 @@ const documentRow = z.object({
   issued_on: z.string().nullable(),
   superseded_at: z.string().nullable(),
 });
+const entryRow = z.object({
+  id: z.string(),
+  passenger_id: z.string(),
+  kind: z.enum(["visa", "permit"]),
+  country: z.string().nullable(),
+  permit_type: z.enum(["work", "residence"]).nullable(),
+  number_masked: z.string(),
+  issued_on: z.string().nullable(),
+  expires_on: z.string(),
+  storage_path: z.string().nullable(),
+  created_at: z.string(),
+});
 const tripRow = z.object({
   id: z.string(),
   passenger_id: z.string(),
@@ -120,8 +145,9 @@ const tripRow = z.object({
 
 // Columns to read. Kept next to the shapes above so the two stay in step.
 const CLIENT_COLUMNS = "id, name, coordinator_name, coordinator_role, coordinator_email, coordinator_phone, created_at";
-const PASSENGER_COLUMNS = "id, account_type, client_id, full_name, date_of_birth, sex, nationality, email, phone, created_at, closed_at, closed_reason";
+const PASSENGER_COLUMNS = "id, account_type, client_id, category, full_name, date_of_birth, sex, nationality, email, phone, created_at, closed_at, closed_reason";
 const DOCUMENT_COLUMNS = "id, passenger_id, type, expires_on, verification, uploaded_at, verified_at, number_masked, name_on_document, issued_on, superseded_at";
+const ENTRY_COLUMNS = "id, passenger_id, kind, country, permit_type, number_masked, issued_on, expires_on, storage_path, created_at";
 const TRIP_COLUMNS = "id, passenger_id, route, flight, departs_at, arrives_at, domestic, status, name_match, ticket_name";
 
 // Turns a Supabase result into checked rows, or a clear error.
@@ -147,10 +173,11 @@ export const loadRecords = cache(async (area: Area): Promise<{ data: Records; to
   const supabase = await createUserClient();
   const today = toDateOnly(new Date().toISOString());
 
-  const [c, p, d, t, saved] = await Promise.all([
+  const [c, p, d, e, t, saved] = await Promise.all([
     supabase.from("clients").select(CLIENT_COLUMNS).order("name"),
     supabase.from("passengers").select(PASSENGER_COLUMNS).order("full_name"),
     supabase.from("travel_documents").select(DOCUMENT_COLUMNS),
+    supabase.from("entry_documents").select(ENTRY_COLUMNS),
     supabase.from("trips").select(TRIP_COLUMNS),
     getAgencyRules(),
   ]);
@@ -191,6 +218,7 @@ export const loadRecords = cache(async (area: Area): Promise<{ data: Records; to
         fullName: r.full_name,
         accountType: r.account_type,
         clientId: opt(r.client_id),
+        category: opt<ClientCategory>(r.category),
         clientName: r.client_id ? clientName.get(r.client_id) : undefined,
         dateOfBirth: opt(r.date_of_birth),
         sex: opt(r.sex),
@@ -203,6 +231,18 @@ export const loadRecords = cache(async (area: Area): Promise<{ data: Records; to
       })),
       documents: documents.filter((x) => !x.supersededAt),
       superseded: documents.filter((x) => x.supersededAt),
+      entryDocuments: unwrap("visas and permits", e, entryRow).map((r) => ({
+        id: r.id,
+        passengerId: r.passenger_id,
+        kind: r.kind,
+        country: opt(r.country),
+        permitType: opt(r.permit_type),
+        numberMasked: r.number_masked,
+        issuedOn: opt(r.issued_on),
+        expiresOn: r.expires_on,
+        hasFile: Boolean(r.storage_path),
+        createdAt: r.created_at,
+      })),
       trips: unwrap("trips", t, tripRow).map((r) => ({
         id: r.id,
         passengerId: r.passenger_id,
@@ -219,9 +259,9 @@ export const loadRecords = cache(async (area: Area): Promise<{ data: Records; to
   };
 });
 
-// "Customer" for private customers, otherwise the client company's name.
-export function accountOf(p: Passenger) {
-  return { account: p.accountType === "customer" ? "Customer" : (p.clientName ?? "Unknown client"), isCustomer: p.accountType === "customer" };
+// "Walk-in" for private customers, otherwise the client company's name.
+export function accountOf(p: Passenger): { account: string; isCustomer: boolean; category?: PersonnelCategory } {
+  return { category: categoryOf(p), account: p.accountType === "customer" ? "Walk-in" : (p.clientName ?? "Unknown client"), isCustomer: p.accountType === "customer" };
 }
 
 // Builds one table row for a trip, including its readiness for booked trips.
@@ -241,7 +281,8 @@ export function toTripRow(trip: Trip, data: Records, today: Date): TripRow {
     daysToDeparture,
     status: trip.status,
   };
-  if (trip.status === "booked") {
+  // Readiness matters before departure; a trip that has left no longer needs it.
+  if (trip.status === "booked" && daysToDeparture >= 0) {
     const checks = assessTrip(trip, passenger, data.documents, data.rules);
     row.readiness = { ...overallReadiness(checks), checks, assessedAt: trip.assessedAt };
   }

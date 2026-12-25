@@ -56,6 +56,13 @@
     color: var(--color-ink);
     letter-spacing: -0.01em;
   }
+  /* Text links are blue, so they can be told apart from plain text. */
+  a {
+    color: var(--color-action);
+  }
+  a:hover {
+    color: var(--color-action-hover);
+  }
   :focus-visible {
     outline: 2px solid var(--color-action);
     outline-offset: 2px;

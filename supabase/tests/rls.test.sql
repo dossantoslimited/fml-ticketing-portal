@@ -2,7 +2,7 @@
 -- Each block switches to a role and a fake JWT, then checks what that person can see or change.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(50);
+select plan(62);
 
 -- Three staff users and one non-staff user.
 insert into auth.users (id, email) values
@@ -56,8 +56,19 @@ select lives_ok($$update public.trips set flight = 'SA 55' where flight = 'SA 53
 select throws_ok($$update public.trips set status = 'cancelled' where flight = 'SA 55'$$, '23514', null, 'a cancellation needs a reason');
 select lives_ok($$update public.trips set status = 'cancelled', cancel_reason = 'rebooked' where flight = 'SA 55'$$, 'staff cancel a trip with a reason');
 select is((select count(*) from public.trips where flight = 'SA 55' and cancelled_at is not null)::int, 1, 'the cancellation date is recorded');
-select is((with changed as (update public.trips set status = 'booked', cancel_reason = null where flight = 'SA 55' returning 1) select count(*) from changed)::int, 0, 'a cancelled trip cannot be booked again');
+update public.trips set status = 'booked', cancel_reason = null where flight = 'SA 55';
+select is((select status::text from public.trips where flight = 'SA 55'), 'cancelled', 'a cancelled trip cannot be booked again');
 select throws_ok($$delete from public.trips$$, '42501', null, 'trips cannot be deleted');
+select throws_ok($$insert into public.passengers (account_type, client_id, full_name, phone) select 'client', id, 'No Category', '+233 24 000 0001' from public.clients$$, '42501', null, 'a person under a client needs a category');
+select lives_ok($$insert into public.passengers (account_type, client_id, category, full_name, phone) select 'client', id, 'expatriate', 'Test Expatriate', '+233 24 000 0002' from public.clients$$, 'staff add an expatriate');
+select throws_ok($$update public.passengers set category = 'local' where full_name = 'Test Passenger'$$, '23514', null, 'a walk-in has no category');
+select lives_ok($$insert into public.entry_documents (passenger_id, kind, country, document_number, expires_on) select id, 'visa', 'Ghana', 'V1234567', '2028-01-01' from public.passengers where full_name = 'Test Passenger'$$, 'staff add a visa');
+select lives_ok($$insert into public.entry_documents (passenger_id, kind, permit_type, document_number, expires_on) select id, 'permit', 'work', 'WP/2026-001', '2028-01-01' from public.passengers where full_name = 'Test Expatriate'$$, 'staff add a work permit');
+select throws_ok($$insert into public.entry_documents (passenger_id, kind, permit_type, document_number, expires_on) select id, 'visa', 'work', 'V1234567', '2028-01-01' from public.passengers where full_name = 'Test Passenger'$$, '23514', null, 'a visa needs a country');
+select throws_ok('select document_number from public.entry_documents', '42501', null, 'visa and permit numbers are not selectable');
+select is((select number_masked from public.entry_documents where kind = 'visa'), 'V1•••67', 'screens see a masked visa number');
+select throws_ok($$insert into public.entry_documents (passenger_id, kind, country, document_number, expires_on) select id, 'visa', 'Ghana', 'V1234567', '2028-01-01' from public.passengers where full_name = 'New Customer'$$, '42501', null, 'no visas for closed profiles');
+select lives_ok($$select public.delete_entry_document((select id from public.entry_documents where kind = 'permit'))$$, 'staff delete a permit added by mistake');
 
 -- Staff before two-step verification: no travel data.
 select pg_temp.as_user('22222222-2222-4222-8222-222222222222', 'aal1');
@@ -68,6 +79,8 @@ select is((select count(*) from public.staff_profiles)::int, 1, 'unverified sess
 select pg_temp.as_user('33333333-3333-4333-8333-333333333333', 'aal2');
 select is((select count(*) from public.passengers)::int, 0, 'IT reads no passengers');
 select is((select count(*) from public.trips)::int, 0, 'IT reads no trips');
+select is((select count(*) from public.entry_documents)::int, 0, 'IT reads no visas or permits');
+select throws_ok($$select public.delete_entry_document(gen_random_uuid())$$, '42501', null, 'IT cannot delete visas or permits');
 select throws_ok($$insert into public.clients (name) values ('IT Client')$$, '42501', null, 'IT cannot register clients');
 select is((select count(*) from public.staff_profiles)::int, 3, 'IT reads all staff profiles');
 select is((select count(*) from public.activity_log)::int, 1, 'IT reads the activity log');

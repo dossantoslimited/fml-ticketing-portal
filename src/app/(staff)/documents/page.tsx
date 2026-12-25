@@ -6,7 +6,7 @@ import { TableSkeleton } from "@/components/trips/trip-table";
 import { ButtonLink, Card, Chip, PageHeader, TableWrap, rowTh, td, th, type Tone } from "@/components/ui/primitives";
 import { DOCUMENT_TABS, EXPIRY_BANDS, type DocumentListRow, type DocumentTab, type ExpiryBand } from "@/data/document-views";
 import { listDocuments } from "@/data/documents";
-import { DOCUMENT_STATUS_LABEL, DOCUMENT_TYPE_LABEL } from "@/domain/documents";
+import { DOCUMENT_STATUS_LABEL } from "@/domain/documents";
 import { cn, formatDate } from "@/lib/format";
 
 export const metadata: Metadata = { title: "Documents" };
@@ -19,7 +19,8 @@ export default function DocumentsPage({ searchParams }: PageProps<"/documents">)
   return (
     <>
       <PageHeader
-        title="Documents"
+        title="Document hub"
+        sub="Passports, Ghana Cards, visas and permits for everyone on file."
         actions={
           <ButtonLink href="/intake" variant="primary">
             Upload document
@@ -29,7 +30,7 @@ export default function DocumentsPage({ searchParams }: PageProps<"/documents">)
       <Suspense fallback={<Card><TableSkeleton rows={8} label="Loading documents" /></Card>}>
         <DocumentsContent searchParams={searchParams} />
       </Suspense>
-      <p className="text-[13px] text-muted">Agency policy: a document counts as expiring soon within its warning period, set by a Staff Admin in Settings → Document rules. Airline and destination rules may differ.</p>
+      <p className="text-[13px] text-muted">Agency policy: a document counts as expiring soon within its warning period, set by a Staff Admin in Settings → Document rules. Visas and permits count as expiring soon within 3 months. Airline and destination rules may differ.</p>
     </>
   );
 }
@@ -104,8 +105,8 @@ async function DocumentsContent({ searchParams }: { searchParams: PageProps<"/do
           <TableWrap label="Documents">
             <thead>
               <tr>
-                <th scope="col" className={cn(th, "w-[22%]")}>Holder</th>
-                <th scope="col" className={cn(th, "w-[20%]")}>Account</th>
+                <th scope="col" className={cn(th, "w-[22%]")}>Name</th>
+                <th scope="col" className={cn(th, "w-[20%]")}>Company</th>
                 <th scope="col" className={cn(th, "w-[11%]")}>Type</th>
                 <th scope="col" className={cn(th, "w-[12%]")}>Number</th>
                 <th scope="col" className={cn(th, "w-[11%]")}>Expires</th>
@@ -122,7 +123,7 @@ async function DocumentsContent({ searchParams }: { searchParams: PageProps<"/do
                     </Link>
                   </th>
                   <td className={td}>{r.account}</td>
-                  <td className={td}>{DOCUMENT_TYPE_LABEL[r.type]}</td>
+                  <td className={td}>{r.label}</td>
                   <td className={cn(td, "font-mono text-[13px]")}>{r.numberMasked ?? <span className="text-muted">Not on file</span>}</td>
                   <td className={td}>{r.expiresOn ? formatDate(r.expiresOn) : <span className="text-muted">Not on file</span>}</td>
                   <td className={td}>
@@ -130,14 +131,16 @@ async function DocumentsContent({ searchParams }: { searchParams: PageProps<"/do
                   </td>
                   <td className={td}>
                     <span className="flex flex-col gap-1">
-                      <a href={`/documents/${r.id}/file`} target="_blank" rel="noopener noreferrer" className="text-[13px] font-semibold" aria-label={`Open ${r.holder}'s ${DOCUMENT_TYPE_LABEL[r.type]} file (opens in a new tab)`}>
-                        Open file
-                      </a>
+                      {r.hasFile ? (
+                        <a href={`/documents/${r.id}/file`} target="_blank" rel="noopener noreferrer" className="text-[13px] font-semibold" aria-label={`Open ${r.holder}'s ${r.label} file (opens in a new tab)`}>
+                          Open file
+                        </a>
+                      ) : null}
                       {r.status === "superseded" ? (
-                        <span className="text-[13px] text-muted">Replaced {r.supersededAt ? formatDate(r.supersededAt) : ""}</span>
+                        <span className="text-[13px] text-muted">Replaced{r.supersededAt ? ` ${formatDate(r.supersededAt)}` : " by a renewal"}</span>
                       ) : r.status === "valid" ? null : (
-                        <Link href={`/intake?passenger=${r.passengerId}`} className="text-[13px] font-semibold">
-                          Upload new
+                        <Link href={r.type === "visa" || r.type === "permit" ? `/${r.isCustomer ? "customers" : "passengers"}/${r.passengerId}` : `/intake?passenger=${r.passengerId}`} className="text-[13px] font-semibold">
+                          {r.type === "visa" || r.type === "permit" ? "Add renewal" : "Upload new"}
                         </Link>
                       )}
                     </span>

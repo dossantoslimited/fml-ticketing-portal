@@ -1,21 +1,28 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
+import { PersonnelStatusCard } from "@/components/dashboard-personnel-status";
 import { TableSkeleton, UpcomingTravelTable } from "@/components/trips/trip-table";
 import { ButtonLink, Card, CardHeader, Chip, PageHeader, Skeleton, TableWrap, rowTh, td, th } from "@/components/ui/primitives";
 import { getDashboard } from "@/data/repository";
 import { DOCUMENT_STATUS_LABEL } from "@/domain/documents";
 import { cn, formatDate, formatLongDate, formatTime } from "@/lib/format";
 
-export const metadata: Metadata = { title: "Dashboard" };
+export const metadata: Metadata = { title: "Home" };
 
-// Dashboard: summary tiles, an alert for anyone not travel ready, and four tables.
+// Home: summary tiles, an alert for anyone not travel ready, Personnel status, and the tables.
 // The page frame appears straight away; the figures stream in when ready.
 export default function DashboardPage() {
   return (
     <>
       <PageHeader
-        title="Dashboard"
+        title="Dashboard overview"
+        actions={
+          <>
+            <ButtonLink href="/imports">Batch upload tickets</ButtonLink>
+            <ButtonLink href="/clients" variant="primary">Select a client</ButtonLink>
+          </>
+        }
         sub={
           <Suspense fallback={<span>&nbsp;</span>}>
             <Today />
@@ -35,7 +42,7 @@ async function Today() {
   return <>{formatLongDate(d.today)}. Times are shown in GMT.</>;
 }
 
-// One summary tile. Tiles for screens that exist link to them.
+// One summary tile, linking to the screen it counts.
 function Kpi({ label, value, sub, href, tone, icon }: { label: string; value: number; sub: string; href: string; tone?: "bad"; icon: ReactNode }) {
   const inner = (
     <>
@@ -48,12 +55,7 @@ function Kpi({ label, value, sub, href, tone, icon }: { label: string; value: nu
     </>
   );
   const cls = "flex flex-col gap-2.5 rounded-lg border border-line bg-white p-4 text-body no-underline";
-  // Only screens that exist get a link; the rest arrive in later slices.
-  return href === "/trips" ? (
-    <Link href={href} className={cn(cls, "hover:border-action")}>{inner}</Link>
-  ) : (
-    <div className={cls}>{inner}</div>
-  );
+  return <Link href={href} className={cn(cls, "hover:border-action")}>{inner}</Link>;
 }
 
 // Small outline icon for a summary tile.
@@ -73,20 +75,20 @@ async function DashboardContent() {
     <>
       {/* Summary tiles. */}
       <section aria-label="Summary" className="grid grid-cols-[repeat(auto-fit,minmax(190px,1fr))] gap-3">
-        <Kpi label="Passengers on file" value={d.passengersOnFile.total} href="/passengers"
-          sub={`${n(d.passengersOnFile.clientPassengers, "passenger", "passengers")}, ${n(d.passengersOnFile.customers, "customer", "customers")}`}
+        <Kpi label="Active personnel" value={d.passengersOnFile.total} href="/passengers"
+          sub={`${n(d.passengersOnFile.expatriate, "expatriate", "expatriates")}, ${d.passengersOnFile.local} local, ${n(d.passengersOnFile.walk_in, "walk-in", "walk-ins")}`}
           icon={ico("M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75")} />
-        <Kpi label="Expired documents" value={d.expired.total} href="/documents" tone="bad"
-          sub={`${n(d.expired.passports, "passport", "passports")}, ${n(d.expired.ghanaCards, "Ghana Card", "Ghana Cards")}`}
+        <Kpi label="Expired documents" value={d.expired.total} href="/documents?band=expired" tone="bad"
+          sub={`Across ${n(d.expired.people, "person", "people")}`}
           icon={ico("M12 9v4M12 17h.01M10.3 4.2L2.8 17.5A2 2 0 004.5 20.5h15a2 2 0 001.7-3L13.7 4.2a2 2 0 00-3.4 0z")} />
-        <Kpi label="Expiring within 6 months" value={d.expiringSoon.total} href="/documents"
-          sub={`Across ${n(d.expiringSoon.people, "person", "people")}`}
+        <Kpi label="Document expiry" value={d.expiringSoon.total} href="/documents"
+          sub={`Expiring soon, across ${n(d.expiringSoon.people, "person", "people")}`}
           icon={ico("M12 7.5V12l3 2M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18")} />
-        <Kpi label="Travelling within 14 days" value={d.within14.passengers} href="/trips"
-          sub={`${n(d.within14.passengers, "passenger", "passengers")} on ${n(d.within14.journeys, "journey", "journeys")}`}
+        <Kpi label="Upcoming flights, 14 days" value={d.within14.journeys} href="/trips?view=d14"
+          sub={`${n(d.within14.passengers, "person", "people")} travelling`}
           icon={ico("M2 16l20-6-20-6 4 6zM6 10h8")} />
-        <Kpi label="Travelling within 3 days" value={d.within3.passengers} href="/trips"
-          sub={`${n(d.within3.passengers, "passenger", "passengers")} on ${n(d.within3.journeys, "journey", "journeys")}`}
+        <Kpi label="Upcoming flights, 3 days" value={d.within3.journeys} href="/trips?view=d3"
+          sub={`${n(d.within3.passengers, "person", "people")} travelling`}
           icon={ico("M3 4h18v17H3zM16 2v4M8 2v4M3 10h18")} />
       </section>
 
@@ -99,13 +101,15 @@ async function DashboardContent() {
             </strong>{" "}
             Bookings stay in place. Resolve the failed checks before departure.
           </span>
-          <ButtonLink href="/trips?view=d14" size="sm">Review trips</ButtonLink>
+          <ButtonLink href="/trips?view=d14" size="sm">Review flights</ButtonLink>
         </div>
       )}
 
+      <PersonnelStatusCard rows={d.personnel} uncategorised={d.uncategorised} />
+
       {/* Trips in the next 14 days, with readiness pills. */}
       <Card className="flex flex-col">
-        <CardHeader title="Upcoming travel">
+        <CardHeader title="Upcoming flights">
           <div className="flex flex-wrap gap-1.5">
             <ButtonLink href="/trips?view=d3" size="sm">Within 3 days</ButtonLink>
             <ButtonLink href="/trips?view=d14" size="sm">Within 14 days</ButtonLink>
@@ -119,15 +123,15 @@ async function DashboardContent() {
         )}
       </Card>
 
-      {/* Expired documents and those expiring within 6 months. */}
+      {/* Expired documents, visas and permits, and those expiring soon. */}
       <Card className="flex flex-col">
         <CardHeader title="Documents requiring attention" />
         {d.documentAlerts.length ? (
           <TableWrap label="Documents requiring attention">
             <thead>
               <tr>
-                <th scope="col" className={cn(th, "w-[22%]")}>Passenger</th>
-                <th scope="col" className={cn(th, "w-[26%]")}>Account</th>
+                <th scope="col" className={cn(th, "w-[22%]")}>Name</th>
+                <th scope="col" className={cn(th, "w-[26%]")}>Company</th>
                 <th scope="col" className={cn(th, "w-[16%]")}>Document</th>
                 <th scope="col" className={cn(th, "w-[16%]")}>Expires</th>
                 <th scope="col" className={cn(th, "w-[20%]")}>Status</th>
@@ -136,7 +140,9 @@ async function DashboardContent() {
             <tbody>
               {d.documentAlerts.map((a) => (
                 <tr key={a.id} className="group">
-                  <th scope="row" className={rowTh}>{a.passengerName}</th>
+                  <th scope="row" className={rowTh}>
+                    <Link href={`/${a.isCustomer ? "customers" : "passengers"}/${a.passengerId}`} className="text-ink no-underline hover:text-action hover:underline">{a.passengerName}</Link>
+                  </th>
                   <td className={td}>{a.account}</td>
                   <td className={td}>{a.documentType}</td>
                   <td className={td}>{formatDate(a.expiresOn)}</td>
@@ -146,7 +152,7 @@ async function DashboardContent() {
             </tbody>
           </TableWrap>
         ) : (
-          <p className="px-4 pb-6 text-center text-muted">No documents have expired or expire within 6 months.</p>
+          <p className="px-4 pb-6 text-center text-muted">No documents have expired or expire soon.</p>
         )}
       </Card>
 
@@ -221,8 +227,8 @@ function DashboardSkeleton() {
         ))}
       </div>
       <Card>
-        <CardHeader title="Upcoming travel" />
-        <TableSkeleton label="Loading upcoming travel" />
+        <CardHeader title="Upcoming flights" />
+        <TableSkeleton label="Loading upcoming flights" />
       </Card>
     </>
   );

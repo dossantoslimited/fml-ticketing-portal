@@ -1,4 +1,6 @@
 import type { DocumentStatus } from "@/domain/documents";
+import type { EntryKind } from "@/domain/entry-documents";
+import type { PersonnelCategory } from "@/domain/personnel";
 import type { DocumentType } from "@/domain/types";
 
 /** Shapes the Documents and Document intake screens receive. Numbers are masked. */
@@ -18,6 +20,8 @@ export const DOCUMENT_TABS = [
   { key: "action", label: "Action required" },
   { key: "passport", label: "Passports" },
   { key: "ghana_card", label: "Ghana Cards" },
+  { key: "visa", label: "Visas" },
+  { key: "permit", label: "Permits" },
   { key: "superseded", label: "Superseded" },
 ] as const;
 export type DocumentTab = (typeof DOCUMENT_TABS)[number]["key"];
@@ -29,7 +33,11 @@ export interface DocumentListRow {
   holder: string;
   account: string;
   isCustomer: boolean;
-  type: DocumentType;
+  category?: PersonnelCategory;
+  type: DocumentType | EntryKind;
+  /** "Passport", "Visa, Ghana", "Work permit". */
+  label: string;
+  hasFile: boolean;
   numberMasked?: string;
   expiresOn?: string;
   status: DocumentStatus | "superseded";

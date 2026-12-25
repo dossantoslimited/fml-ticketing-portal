@@ -33,7 +33,7 @@ export function ProfileForm({ fullName, email, phone, role }: { fullName: string
             {err("phone") ? <span className="text-xs font-medium text-bad">{err("phone")}</span> : null}
           </span>
         </SettingRow>
-        <SettingRow title="Role" detail="Set by a Staff Admin or IT in Staff and access.">
+        <SettingRow title="Role" detail="Set by a Staff Admin or IT in User management.">
           <Chip tone="info">{ROLE_LABEL[role]}</Chip>
         </SettingRow>
       </SettingGroup>

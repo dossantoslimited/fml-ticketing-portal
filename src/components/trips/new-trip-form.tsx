@@ -89,9 +89,9 @@ export function NewTripForm({
     setSegments((all) => all.map((s, n) => (n === i ? { ...s, [key]: key === "from" || key === "to" ? value.toUpperCase().slice(0, 3) : key === "flight" ? value.toUpperCase() : value } : s)));
 
   return (
-    <Card aria-label="New trip" className="flex flex-col gap-5 border-[1.5px] border-action p-5">
+    <Card aria-label="Manual entry" className="flex flex-col gap-5 border-[1.5px] border-action p-5">
       <div className="flex items-center justify-between gap-3">
-        <h2 className="text-lg font-semibold">{existing ? "Flights and ticket" : "New trip"}</h2>
+        <h2 className="text-lg font-semibold">{existing ? "Flights and ticket" : "Manual entry"}</h2>
         {existing ? null : (
           <Link href={cancelHref} aria-label="Close" className="text-xl text-muted no-underline hover:text-ink">
             ×
@@ -123,11 +123,11 @@ export function NewTripForm({
           <div className="flex flex-wrap gap-4 text-sm">
             <label className="flex items-center gap-2">
               <input type="radio" name="kind" checked={kind === "client"} onChange={() => setKind("client")} className="accent-action" />
-              Passenger
+              Client personnel
             </label>
             <label className="flex items-center gap-2">
               <input type="radio" name="kind" checked={kind === "customer"} onChange={() => setKind("customer")} className="accent-action" />
-              Customer
+              Walk-in
             </label>
           </div>
         </fieldset>
@@ -139,7 +139,7 @@ export function NewTripForm({
               Passenger
               <span className="flex min-h-10 items-center text-sm font-normal text-body">
                 {existing.person.name}
-                {existing.person.clientName ? `, ${existing.person.clientName}` : existing.person.isCustomer ? ", customer" : ""}
+                {existing.person.clientName ? `, ${existing.person.clientName}` : existing.person.isCustomer ? ", walk-in" : ""}
               </span>
             </span>
           ) : kind === "client" ? (
@@ -161,7 +161,7 @@ export function NewTripForm({
                   </select>
                 </label>
                 <label className="flex flex-col gap-1.5 text-[13px] font-semibold text-ink">
-                  3. Passenger
+                  3. Personnel
                   {client?.passengers.length ? (
                     <select className={inputClass} value={passengerId} onChange={(e) => setPassengerId(e.target.value)}>
                       {client.passengers.map((p) => (
@@ -170,7 +170,7 @@ export function NewTripForm({
                     </select>
                   ) : (
                     <span className="font-normal text-muted">
-                      No passengers yet. <Link href={`/clients/${clientId}/passengers/new`}>Add one</Link>.
+                      No personnel yet. <Link href={`/clients/${clientId}/passengers/new`}>Add one</Link>.
                     </span>
                   )}
                 </label>
@@ -182,7 +182,7 @@ export function NewTripForm({
             )
           ) : choices.customers.length ? (
             <label className="flex flex-col gap-1.5 text-[13px] font-semibold text-ink">
-              2. Customer
+              2. Walk-in
               <select className={inputClass} value={customerId} onChange={(e) => setCustomerId(e.target.value)}>
                 {choices.customers.map((p) => (
                   <option key={p.id} value={p.id}>{p.name}</option>
@@ -191,7 +191,7 @@ export function NewTripForm({
             </label>
           ) : (
             <p className="text-[13px] text-muted">
-              No customers yet. <Link href="/customers/new">Add a customer</Link> first.
+              No walk-ins yet. <Link href="/customers/new">Add a walk-in</Link> first.
             </p>
           )}
           <label className="flex flex-col gap-1.5 text-[13px] font-semibold text-ink">
@@ -244,7 +244,7 @@ export function NewTripForm({
               </div>
             ))}
             <span className="text-xs text-muted">
-              {check.domestic ? "Domestic trip: the document must be valid on the day of travel." : "Agency policy: 6 months left at departure. Airline and destination rules may differ."}
+              {check.domestic ? "Domestic trip: the document must be valid on the day of travel." : `Agency policy: ${choices.passportMinMonths} months left at departure. Airline and destination rules may differ.`}
             </span>
           </div>
         ) : null}

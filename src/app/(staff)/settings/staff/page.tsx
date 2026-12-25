@@ -5,13 +5,13 @@ import { StaffTable } from "@/components/staff/staff-table";
 import { Card, Chip, PageHeader, Skeleton, TableWrap, rowTh, td, th, type Tone } from "@/components/ui/primitives";
 import { listStaff } from "@/data/staff";
 
-export const metadata: Metadata = { title: "Staff and access" };
+export const metadata: Metadata = { title: "User management" };
 
-// Settings → Staff and access. Staff Admins and IT manage staff accounts here.
+// Settings → User management. Staff Admins and IT manage staff accounts here.
 export default function StaffAccessPage() {
   return (
     <>
-      <PageHeader title="Staff and access" sub="Staff accounts, roles and what each role can do." />
+      <PageHeader title="User management" sub="Staff accounts, roles and what each role can do." />
       <Suspense fallback={<StaffSkeleton />}>
         <StaffAccounts />
       </Suspense>
@@ -59,7 +59,7 @@ type Access = [string, Tone];
 const FULL: Access = ["Full", "ok"];
 const NONE: Access = ["No access", "na"];
 const PERMISSIONS: [string, Access, Access, Access][] = [
-  ["Clients, passengers and customers", FULL, FULL, ["No access", "bad"]],
+  ["Clients, personnel and walk-ins", FULL, FULL, ["No access", "bad"]],
   ["Documents and images", FULL, FULL, ["No access", "bad"]],
   ["Trips, imports and reminders", FULL, FULL, ["No access", "bad"]],
   ["Retention review", FULL, NONE, NONE],

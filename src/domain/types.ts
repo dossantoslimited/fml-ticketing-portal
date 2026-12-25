@@ -1,5 +1,7 @@
 // Core records of the travel system. These mirror the tables planned for Supabase in slice 2.
 
+import type { ClientCategory } from "./personnel";
+
 // A passenger belongs to a corporate client, or is a private customer.
 export type AccountType = "client" | "customer";
 
@@ -10,6 +12,8 @@ export interface Passenger {
   accountType: AccountType;
   /** Set when accountType is "client". */
   clientName?: string;
+  /** Expatriate or Local, for a client's person. A customer is a Walk-in and has none. */
+  category?: ClientCategory;
 }
 
 // The two document types the agency checks.

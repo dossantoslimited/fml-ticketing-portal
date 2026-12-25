@@ -7,6 +7,7 @@ import type { PassengerDetail } from "@/data/account-views";
 import { CLOSE_REASON_LABEL, SEX_LABEL, type CloseReason } from "@/domain/accounts";
 import { cn, formatDate } from "@/lib/format";
 import { closePassenger, updatePassengerContact } from "@/server/accounts/actions";
+import { CATEGORY_LABEL } from "@/domain/personnel";
 import type { AccountFormState } from "@/server/accounts/form-state";
 import { Detail, Field, FormMessage, NotGiven, cancelButtonClass, inputClass, saveButtonClass } from "./account-ui";
 
@@ -56,20 +57,34 @@ export function PersonalDetails({ p, upcomingTrips }: { p: PassengerDetail; upco
             </Link>
           </Detail>
         ) : (
-          <Detail label="Customer since">{monthYear(p.createdAt)}</Detail>
+          <Detail label="Walk-in since">{monthYear(p.createdAt)}</Detail>
         )}
         {!editing ? (
           <>
+            {p.client ? <Detail label="Category">{p.category ? CATEGORY_LABEL[p.category] : <NotGiven />}</Detail> : null}
             <Detail label="Email">{p.email ?? <NotGiven />}</Detail>
             <Detail label="Phone">{p.phone ?? <NotGiven />}</Detail>
           </>
         ) : null}
       </div>
 
-      {/* Edit form: only email and phone. */}
+      {/* Edit form: category, email and phone. */}
       {editing ? (
         <form action={action} className="flex flex-col gap-3" noValidate>
           <FormMessage state={state.saved ? {} : state} />
+          {p.client ? (
+            <label className="flex flex-col gap-1.5 text-[13px] font-semibold text-ink">
+              Category
+              <select name="category" defaultValue={state.values?.category ?? p.category ?? ""} aria-invalid={state.fields?.category ? true : undefined} className={inputClass}>
+                <option value="" disabled>
+                  Choose
+                </option>
+                <option value="expatriate">{CATEGORY_LABEL.expatriate}</option>
+                <option value="local">{CATEGORY_LABEL.local}</option>
+              </select>
+              {state.fields?.category ? <span className="text-xs font-medium text-bad">{state.fields.category}</span> : null}
+            </label>
+          ) : null}
           <Field label="Email" name="email" type="email" state={state} defaultValue={p.email} maxLength={254} autoComplete="off" />
           <Field label="Phone" name="phone" type="tel" state={state} defaultValue={p.phone} required maxLength={20} autoComplete="off" hint="With the country code, for example +233 24 410 2271." />
           <div className="flex flex-col gap-2.5 border-t border-line-soft pt-3">
@@ -99,8 +114,8 @@ export function PersonalDetails({ p, upcomingTrips }: { p: PassengerDetail; upco
             <>
               <span className="min-w-[200px] flex-1 text-xs text-muted">
                 {p.isCustomer
-                  ? "Close the profile when the customer asks, or no longer travels with the agency."
-                  : "If the passenger changes employer, close this profile and register them under the new company. Existing records are not transferred."}
+                  ? "Close the profile when the traveller asks, or no longer travels with the agency."
+                  : "If the person changes employer, close this profile and register them under the new company. Existing records are not transferred."}
               </span>
               <button type="button" onClick={() => setClosing(true)} className={cn(buttonClass("secondary", "sm"), "cursor-pointer border-bad-line text-bad hover:border-bad hover:text-bad")}>
                 Close profile
@@ -127,7 +142,7 @@ function CloseDialog({ p, upcomingTrips, onCancel }: { p: PassengerDetail; upcom
   }, []);
 
   const trips = upcomingTrips === 1 ? "1 upcoming trip stays" : `${upcomingTrips} upcoming trips stay`;
-  const from = p.client ? `${p.client.name}’s active passengers` : "the active customers";
+  const from = p.client ? `${p.client.name}’s active personnel` : "the active walk-ins";
 
   return (
     <dialog
@@ -152,7 +167,7 @@ function CloseDialog({ p, upcomingTrips, onCancel }: { p: PassengerDetail; upcom
               .filter((r) => !p.isCustomer || (r !== "changed_employer" && r !== "left_company"))
               .map((r) => (
                 <option key={r} value={r}>
-                  {p.isCustomer && r === "requested_by_client" ? "Requested by customer" : CLOSE_REASON_LABEL[r]}
+                  {p.isCustomer && r === "requested_by_client" ? "Requested by the traveller" : CLOSE_REASON_LABEL[r]}
                 </option>
               ))}
           </select>

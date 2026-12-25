@@ -1,7 +1,9 @@
 "use server";
 
+import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { MAX_BATCH } from "@/domain/itinerary";
 import { flightOf, isDomestic, routeOf, segmentProblems, tidyFlight, toStoredTime, type Segment } from "@/domain/trips";
 import { requireStaff } from "@/lib/auth/session";
 import { createUserClient } from "@/lib/supabase/server";
@@ -30,9 +32,14 @@ function readTripForm(form: FormData): { problems: TripFormState } | { row: Reco
   } catch {
     return { problems: { error: "The flights could not be read. Reload the page and try again." } };
   }
+  return buildTrip(parsed, text(form, "ticketName"));
+}
+
+// Checks one trip's flights and ticket name, and turns them into the columns to save.
+function buildTrip(parsed: Segment[], rawTicketName: string): { problems: TripFormState } | { row: Record<string, unknown>; segments: Segment[] } {
   const segments = parsed.map((s) => ({ ...s, flight: tidyFlight(s.flight), from: s.from.toUpperCase(), to: s.to.toUpperCase() }));
   const fields = segmentProblems(segments);
-  const ticketName = text(form, "ticketName").replace(/\s+/g, " ").toUpperCase();
+  const ticketName = rawTicketName.trim().replace(/\s+/g, " ").toUpperCase();
   if (ticketName && (ticketName.length < 2 || ticketName.length > 160)) fields.ticketName = "Enter the name exactly as on the ticket.";
   if (Object.keys(fields).length) return { problems: { fields } };
 
@@ -122,4 +129,56 @@ export async function cancelTrip(tripId: string, _previous: TripFormState, form:
 
   await logActivity({ action: "trip.cancelled", actor: staff.userId, subjectType: "trip", subjectId: tripId, detail: { reason: why.data } });
   redirect(backTo(form, data[0].passenger_id));
+}
+
+// One itinerary from a batch: who it is for, and its trips of flights, after staff checked them.
+const bookingSchema = z.object({
+  key: z.string().max(400),
+  passengerId: id,
+  ticketName: z.string().max(160),
+  trips: z.array(segmentsSchema.min(1)).min(1).max(6),
+});
+
+/** What happened to one itinerary. `fields` is keyed "trip.flight.field", for example "0.1.arrives". */
+export type BookingResult = { key: string; saved: number } | { key: string; error: string; fields?: Record<string, string> };
+
+/**
+ * Save the trips read from a batch of itinerary PDFs. Each itinerary stands alone: its trips are saved
+ * together or not at all, and a problem with one does not stop the others.
+ */
+export async function importBookings(input: unknown): Promise<BookingResult[]> {
+  const staff = await requireStaff("imports");
+  const parsed = z.array(bookingSchema).min(1).max(MAX_BATCH).safeParse(input);
+  if (!parsed.success) return [];
+
+  const supabase = await createUserClient();
+  const results: BookingResult[] = [];
+  // One after the other, so the same itinerary uploaded twice in a batch is caught the second time.
+  for (const booking of parsed.data) results.push(await saveBooking(supabase, staff.userId, booking));
+  refresh();
+  return results;
+}
+
+async function saveBooking(supabase: Awaited<ReturnType<typeof createUserClient>>, actor: string, booking: z.infer<typeof bookingSchema>): Promise<BookingResult> {
+  const { key, passengerId } = booking;
+  const rows: { passenger_id: string; departs_at: string; flight: string }[] = [];
+  const fields: Record<string, string> = {};
+  booking.trips.forEach((segments, t) => {
+    const built = buildTrip(segments, booking.ticketName);
+    if ("problems" in built) for (const [k, v] of Object.entries(built.problems.fields ?? {})) fields[`${t}.${k}`] = v;
+    else rows.push({ ...(built.row as { departs_at: string; flight: string }), passenger_id: passengerId });
+  });
+  if (Object.keys(fields).length) return { key, error: "Some flights need fixing. Check the boxes marked in red.", fields };
+
+  // The same first flight at the same time, for the same person, is the same trip.
+  const { data: onFile, error: lookError } = await supabase.from("trips").select("departs_at, flight").eq("passenger_id", passengerId).eq("status", "booked").in("departs_at", rows.map((r) => r.departs_at));
+  if (lookError) return { key, error: saveFailed("importBookings", lookError).error ?? "This could not be saved." };
+  const first = (flight: string) => flight.split(",")[0].trim();
+  const duplicates = rows.flatMap((r, t) => ((onFile ?? []).some((f) => Date.parse(f.departs_at) === Date.parse(r.departs_at) && first(f.flight) === first(r.flight)) ? [t + 1] : []));
+  if (duplicates.length) return { key, error: `Already on file for this person: trip ${duplicates.join(" and ")}. Nothing from this file was saved.` };
+
+  const { data, error } = await supabase.from("trips").insert(rows).select("id");
+  if (error || !data) return { key, error: saveFailed("importBookings", error).error ?? "This could not be saved." };
+  for (const trip of data) await logActivity({ action: "trip.imported", actor, subjectType: "trip", subjectId: trip.id, detail: { from: "itinerary" } });
+  return { key, saved: data.length };
 }

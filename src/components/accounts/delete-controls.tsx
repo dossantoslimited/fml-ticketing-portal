@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, useTransition, type ReactNode } from "reac
 import { buttonClass } from "@/components/ui/primitives";
 import { cn } from "@/lib/format";
 import { deleteDocument, deletePassenger, reopenPassenger } from "@/server/documents/delete-actions";
+import { deleteEntryDocument } from "@/server/documents/entry-actions";
 import type { AccountFormState } from "@/server/accounts/form-state";
 import { FormMessage, cancelButtonClass, saveButtonClass } from "./account-ui";
 
@@ -66,7 +67,7 @@ function ConfirmDialog({ title, children, confirmLabel, onConfirm, onClose }: { 
   );
 }
 
-/** Bin button on a document row (Staff Admin only). */
+/** Bin button on a document row (Staff Admin and Staff). */
 export function DeleteDocumentButton({ documentId, passengerId, label }: { documentId: string; passengerId: string; label: string }) {
   const [open, setOpen] = useState(false);
   return (
@@ -84,7 +85,24 @@ export function DeleteDocumentButton({ documentId, passengerId, label }: { docum
   );
 }
 
-/** "Delete passenger" button in the profile header (Staff Admin only). */
+/** Bin button on a visa or permit row. */
+export function DeleteEntryButton({ entryId, passengerId, label }: { entryId: string; passengerId: string; label: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button type="button" onClick={() => setOpen(true)} aria-label={`Delete ${label}`} title="Delete" className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-bad hover:bg-bad-bg">
+        <BinIcon />
+      </button>
+      {open ? (
+        <ConfirmDialog title={`Delete this record: ${label}?`} confirmLabel="Delete" onConfirm={() => deleteEntryDocument(entryId, passengerId)} onClose={() => setOpen(false)}>
+          <p className="leading-normal">The record and its file, if it has one, are deleted permanently. Use this for one added by mistake. After a renewal, add the new one and keep the old.</p>
+        </ConfirmDialog>
+      ) : null}
+    </>
+  );
+}
+
+/** "Delete" button in the profile header (Staff Admin and Staff). */
 export function DeletePassengerButton({ passengerId, name, documents, trips, backTo }: { passengerId: string; name: string; documents: number; trips: number; backTo: string }) {
   const [open, setOpen] = useState(false);
   const [typed, setTyped] = useState("");
@@ -106,9 +124,9 @@ export function DeletePassengerButton({ passengerId, name, documents, trips, bac
           }}
         >
           <p className="leading-normal">
-            This permanently deletes the profile, {plural(documents, "document")} with their files, and {plural(trips, "trip")}. It cannot be undone.
+            This permanently deletes the profile, {plural(documents, "document")} with their files, any visas and permits, and {plural(trips, "trip")}. It cannot be undone.
           </p>
-          <p className="text-[13px] text-muted">If the person has only left the client or stopped travelling, close the profile instead: it keeps the history.</p>
+          <p className="text-[13px] text-muted">If the person has only left the company or stopped travelling, close the profile instead: it keeps the history.</p>
           <label className="flex flex-col gap-1.5 text-[13px] font-semibold">
             Type DELETE to confirm
             <input value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" className="min-h-10 rounded-lg border border-field px-3 text-sm" />

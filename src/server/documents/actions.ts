@@ -6,11 +6,11 @@ import { z } from "zod";
 import { isValidBirthDate, isValidPhone, tidyPhone } from "@/domain/accounts";
 import { isValidDocumentNumber, tidyDocumentNumber } from "@/domain/mrz";
 import { toDateOnly } from "@/domain/readiness";
-import { CONTENT_TYPE, MAX_FILE_BYTES, kindFromBytes, kindFromName } from "@/domain/upload-rules";
+import { CONTENT_TYPE } from "@/domain/upload-rules";
 import { requireStaff } from "@/lib/auth/session";
-import { createAdminClient } from "@/lib/supabase/admin";
 import { createUserClient } from "@/lib/supabase/server";
 import { logActivity } from "@/server/activity-log";
+import { BUCKET, checkedFile, removeFiles } from "./files";
 import type { DocumentFormState } from "./form-state";
 
 /**
@@ -22,7 +22,6 @@ import type { DocumentFormState } from "./form-state";
  * The file goes to private storage only now, after a person has checked the details.
  */
 
-const BUCKET = "travel-documents";
 const text = (form: FormData, name: string) => String(form.get(name) ?? "").trim();
 
 // A valid yyyy-mm-dd date.
@@ -34,16 +33,6 @@ function failed(step: string, error: { code?: string; message?: string } | null)
   if (error?.code === "42501") return { error: "You do not have permission to add documents." };
   if (error?.code === "23514") return { error: "Some details were not accepted. Check the fields and try again." };
   return { error: "The document could not be saved. Check your connection, then try again." };
-}
-
-// Reads and checks one uploaded file: size, and that its content really is a JPG, PNG or PDF.
-async function checkedFile(value: FormDataEntryValue | null) {
-  if (!(value instanceof File) || value.size === 0) return { problem: "Choose the file again." } as const;
-  if (value.size > MAX_FILE_BYTES) return { problem: "The file is over 10 MB." } as const;
-  const bytes = new Uint8Array(await value.arrayBuffer());
-  const kind = kindFromBytes(bytes.subarray(0, 8));
-  if (!kind || kindFromName(value.name) === null) return { problem: "This file is not a JPG, PNG or PDF." } as const;
-  return { kind, bytes, name: value.name.slice(0, 120) } as const;
 }
 
 const target = z.union([z.uuid(), z.literal("new-customer")]);
@@ -85,7 +74,7 @@ export async function saveDocument(_previous: DocumentFormState, form: FormData)
   if (!fields.expiresOn && !fields.issuedOn && v.issuedOn && v.issuedOn >= v.expiresOn) fields.issuedOn = "The issue date must be before the expiry date.";
   if (!fields.expiresOn && !fields.dateOfBirth && v.expiresOn <= v.dateOfBirth) fields.expiresOn = "The expiry date must be after the date of birth.";
   const phone = text(form, "phone");
-  if (isNewCustomer && !isValidPhone(phone)) return { error: "Enter the new customer's phone number in step 1 (click Change), then save again." };
+  if (isNewCustomer && !isValidPhone(phone)) return { error: "Enter the new walk-in's phone number in step 1 (click Change), then save again." };
   if (text(form, "checked") !== "yes") fields.checked = "Confirm that you compared every field with the original document.";
   if (Object.keys(fields).length) return { fields };
 
@@ -167,11 +156,4 @@ export async function saveDocument(_previous: DocumentFormState, form: FormData)
 
   await logActivity({ action: "document.verified", actor: staff.userId, subjectType: "passenger", subjectId: personId, detail: { type, capture } });
   redirect(`/${isNewCustomer || text(form, "accountKind") === "customer" ? "customers" : "passengers"}/${personId}`);
-}
-
-// Removes files stored for a save that then failed. Staff cannot delete files, so the server's own key is used.
-async function removeFiles(paths: string[]) {
-  if (!paths.length) return;
-  const { error } = await createAdminClient().storage.from(BUCKET).remove(paths);
-  if (error) console.error("saveDocument cleanup failed", { count: paths.length });
 }

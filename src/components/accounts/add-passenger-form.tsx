@@ -5,6 +5,7 @@ import { useActionState } from "react";
 import { Card } from "@/components/ui/primitives";
 import { SEX_LABEL, type Sex } from "@/domain/accounts";
 import { addPassenger } from "@/server/accounts/actions";
+import { CATEGORY_LABEL } from "@/domain/personnel";
 import type { AccountFormState } from "@/server/accounts/form-state";
 import { Field, FormMessage, cancelButtonClass, inputClass, saveButtonClass } from "./account-ui";
 
@@ -28,6 +29,24 @@ export function AddPassengerForm({ client, cancelHref }: { client?: { id: string
         {client ? <input type="hidden" name="clientId" value={client.id} /> : null}
 
         <FormMessage state={state} />
+        {client ? (
+          <fieldset aria-describedby={state.fields?.category ? "category-error" : undefined} className="flex flex-col gap-2">
+            <legend className="mb-1.5 text-[13px] font-semibold text-ink">Category</legend>
+            <div className="flex flex-wrap gap-2">
+              {(["expatriate", "local"] as const).map((c) => (
+                <label key={c} className="flex min-h-10 cursor-pointer items-center gap-2 rounded-lg border border-field px-3.5 text-sm font-semibold has-[:checked]:border-action has-[:checked]:bg-info-bg has-[:checked]:text-action">
+                  <input type="radio" name="category" value={c} defaultChecked={state.values?.category === c} required className="accent-action" />
+                  {CATEGORY_LABEL[c]}
+                </label>
+              ))}
+            </div>
+            {state.fields?.category ? (
+              <span id="category-error" className="text-xs font-medium text-bad">
+                {state.fields.category}
+              </span>
+            ) : null}
+          </fieldset>
+        ) : null}
         <Field label="Full name (as on document)" name="fullName" state={state} required maxLength={160} autoComplete="off" />
         <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
           <Field label="Date of birth" name="dateOfBirth" type="date" state={state} required />
@@ -67,7 +86,7 @@ export function AddPassengerForm({ client, cancelHref }: { client?: { id: string
             Cancel
           </Link>
           <button type="submit" disabled={saving} className={saveButtonClass}>
-            {saving ? "Saving…" : client ? "Save passenger" : "Save customer"}
+            {saving ? "Saving…" : client ? "Save personnel" : "Save walk-in"}
           </button>
         </div>
       </form>

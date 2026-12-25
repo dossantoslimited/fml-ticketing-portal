@@ -4,15 +4,14 @@ import { redirect } from "next/navigation";
 import { refresh } from "next/cache";
 import { z } from "zod";
 import { requireStaff } from "@/lib/auth/session";
-import { createAdminClient } from "@/lib/supabase/admin";
 import { createUserClient } from "@/lib/supabase/server";
 import { logActivity } from "@/server/activity-log";
 import type { AccountFormState } from "@/server/accounts/form-state";
+import { removeFolders } from "./files";
 
 // Deleting: Staff Admins and Staff (decided 2026-12-22). Reopening: Staff Admins only.
 // The database checks the role again inside the delete functions and the reopen trigger. Deleting is permanent; the activity log keeps a note.
 
-const BUCKET = "travel-documents";
 const id = z.uuid();
 
 const failed = (action: string, code?: string): AccountFormState => {
@@ -28,18 +27,6 @@ const requireDeleter = () => requireStaff("accounts");
 async function requireAdmin() {
   const me = await requireStaff("accounts");
   return me.role === "staff_admin" ? me : null;
-}
-
-// Removes every file in the given storage folders. A failure is logged but does not undo the delete.
-async function removeFolders(folders: string[]) {
-  const bucket = createAdminClient().storage.from(BUCKET);
-  for (const folder of folders) {
-    const { data } = await bucket.list(folder);
-    const paths = (data ?? []).map((f) => `${folder}/${f.name}`);
-    if (!paths.length) continue;
-    const { error } = await bucket.remove(paths);
-    if (error) console.error("document file removal failed", { count: paths.length });
-  }
 }
 
 /** Deletes one document and its file. An older document it had replaced becomes current again. */

@@ -10,7 +10,7 @@ export const metadata: Metadata = { title: "Settings" };
 export default function GeneralSettingsPage() {
   return (
     <>
-      <PageHeader title="General" sub="Your profile." />
+      <PageHeader title="My account" sub="Your profile." />
       <Suspense fallback={<Card className="p-5"><Skeleton className="w-1/2" /></Card>}>
         <Profile />
       </Suspense>

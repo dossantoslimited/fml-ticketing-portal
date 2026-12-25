@@ -4,6 +4,7 @@ import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { findSimilarClient, isValidBirthDate, isValidEmail, isValidPhone, tidyPhone } from "@/domain/accounts";
+import { isClientCategory } from "@/domain/personnel";
 import { toDateOnly } from "@/domain/readiness";
 import { requireStaff } from "@/lib/auth/session";
 import { createUserClient } from "@/lib/supabase/server";
@@ -113,20 +114,21 @@ export async function updateCoordinator(clientId: string, _previous: AccountForm
 
 // ---------- passengers ----------
 
-const PASSENGER_FIELDS = ["accountType", "clientId", "fullName", "dateOfBirth", "sex", "nationality", "email", "phone"];
+const PASSENGER_FIELDS = ["accountType", "clientId", "category", "fullName", "dateOfBirth", "sex", "nationality", "email", "phone"];
 
 /** Add a passenger under a client, or a private customer. Opens the new profile. */
 export async function addPassenger(_previous: AccountFormState, form: FormData): Promise<AccountFormState> {
   const staff = await requireStaff("accounts");
   const values = valuesOf(form, PASSENGER_FIELDS);
-  const { accountType, clientId, fullName, dateOfBirth, sex, nationality, email, phone } = values;
+  const { accountType, clientId, category, fullName, dateOfBirth, sex, nationality, email, phone } = values;
 
   // Which account the person belongs to comes from the page, as hidden fields.
   const isCustomer = accountType === "customer";
-  if (!isCustomer && !(accountType === "client" && id.safeParse(clientId).success)) return { error: "Choose the client this passenger travels for." };
+  if (!isCustomer && !(accountType === "client" && id.safeParse(clientId).success)) return { error: "Choose the client this person travels for." };
 
   // Name, date of birth, sex and nationality are copied exactly from the travel document.
   const fields = contactErrors(email, phone);
+  if (!isCustomer && !isClientCategory(category)) fields.category = "Choose Expatriate or Local.";
   if (!phone) fields.phone = "Enter a phone number with its country code, for example +233 24 410 2271.";
   if (fullName.length < 2 || fullName.length > 160) fields.fullName = "Enter the full name exactly as on the travel document.";
   if (!isValidBirthDate(dateOfBirth, toDateOnly(new Date().toISOString()))) fields.dateOfBirth = "Enter a date of birth in the past.";
@@ -140,6 +142,7 @@ export async function addPassenger(_previous: AccountFormState, form: FormData):
     .insert({
       account_type: isCustomer ? "customer" : "client",
       client_id: isCustomer ? null : clientId,
+      category: isCustomer ? null : category,
       full_name: fullName,
       date_of_birth: dateOfBirth,
       sex,
@@ -159,19 +162,22 @@ export async function addPassenger(_previous: AccountFormState, form: FormData):
   redirect(isCustomer ? `/customers/${data.id}` : `/passengers/${data.id}`);
 }
 
-/** Edit a passenger's email and phone. Other details come from the travel document. */
+/** Edit a person's category, email and phone. Other details come from the travel document. */
 export async function updatePassengerContact(passengerId: string, _previous: AccountFormState, form: FormData): Promise<AccountFormState> {
   const staff = await requireStaff("accounts");
   if (!id.safeParse(passengerId).success) return { error: "This profile could not be found." };
-  const values = valuesOf(form, ["email", "phone"]);
+  const values = valuesOf(form, ["category", "email", "phone"]);
   const fields = contactErrors(values.email, values.phone);
+  // Only a client's person has a category; the form for a walk-in does not send one.
+  const hasCategory = form.has("category");
+  if (hasCategory && !isClientCategory(values.category)) fields.category = "Choose Expatriate or Local.";
   if (!values.phone) fields.phone = "Enter a phone number with its country code, for example +233 24 410 2271.";
   if (Object.keys(fields).length) return { fields, values };
 
   const supabase = await createUserClient();
   const { data, error } = await supabase
     .from("passengers")
-    .update({ email: values.email || null, phone: tidyPhone(values.phone) })
+    .update({ email: values.email || null, phone: tidyPhone(values.phone), ...(hasCategory ? { category: values.category } : {}) })
     .eq("id", passengerId)
     .select("id");
   if (error) return { ...saveFailed("updatePassengerContact", error), values };
@@ -179,7 +185,7 @@ export async function updatePassengerContact(passengerId: string, _previous: Acc
 
   await logActivity({ action: "passenger.contact_updated", actor: staff.userId, subjectType: "passenger", subjectId: passengerId });
   refresh();
-  return { saved: "Contact details saved." };
+  return { saved: "Changes saved." };
 }
 
 const closeReason = z.enum(["changed_employer", "left_company", "requested_by_client", "other"]);

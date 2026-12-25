@@ -1,56 +1,69 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { Pager, SearchBox } from "@/components/accounts/account-ui";
+import { FilterTabs } from "@/components/accounts/category-ui";
 import { PassengerTable } from "@/components/accounts/passenger-table";
 import { TableSkeleton } from "@/components/trips/trip-table";
 import { ButtonLink, Card, PageHeader } from "@/components/ui/primitives";
+import type { PersonnelTab } from "@/data/account-views";
 import { listPassengers } from "@/data/accounts";
+import { CATEGORIES, CATEGORY_GROUP } from "@/domain/personnel";
 
-export const metadata: Metadata = { title: "Passengers" };
+export const metadata: Metadata = { title: "Personnel" };
 
-// Header, the same while loading and once loaded.
-const header = (
-  <PageHeader
-    title="Passengers"
-    sub="New passengers are added from the client profile."
-    actions={<ButtonLink href="/customers">View customers</ButtonLink>}
-  />
-);
+const TABS: PersonnelTab[] = ["all", ...CATEGORIES];
 
-// Passengers: everyone on file, client passengers and customers, with search and pages.
-export default function PassengersPage({ searchParams }: PageProps<"/passengers">) {
+// Personnel: everyone on file, by group, with search and pages.
+export default function PersonnelPage({ searchParams }: PageProps<"/passengers">) {
   return (
     <>
-      {header}
-      <Suspense fallback={<Card><TableSkeleton rows={8} label="Loading passengers" /></Card>}>
-        <PassengersContent searchParams={searchParams} />
+      <PageHeader title="Personnel" sub="Everyone on file: Expatriates, Local and Walk-ins. New personnel are added from their client’s page." actions={<ButtonLink href="/clients">Select a client</ButtonLink>} />
+      <Suspense fallback={<Card><TableSkeleton rows={8} label="Loading personnel" /></Card>}>
+        <PersonnelContent searchParams={searchParams} />
       </Suspense>
     </>
   );
 }
 
-async function PassengersContent({ searchParams }: { searchParams: PageProps<"/passengers">["searchParams"] }) {
+async function PersonnelContent({ searchParams }: { searchParams: PageProps<"/passengers">["searchParams"] }) {
   const sp = await searchParams;
   const q = typeof sp.q === "string" ? sp.q.slice(0, 100) : "";
   const page = Number(typeof sp.page === "string" ? sp.page : 1) || 1;
-  const result = await listPassengers(q, page);
+  const tab = TABS.find((t) => t === sp.group) ?? "all";
+  const result = await listPassengers(q, page, tab);
 
-  // Keeps the search when moving between pages.
-  const href = (n: number) => `/passengers?${new URLSearchParams({ ...(q ? { q } : {}), page: String(n) })}`;
+  // Keeps the search and group when moving between tabs and pages.
+  const href = (next: { group?: PersonnelTab; page?: number }) => {
+    const group = next.group ?? tab;
+    const params = new URLSearchParams({ ...(q ? { q } : {}), ...(group !== "all" ? { group } : {}), ...(next.page ? { page: String(next.page) } : {}) });
+    return `/passengers${params.size ? `?${params}` : ""}`;
+  };
 
   return (
-    <Card className="flex flex-col">
-      <div className="flex flex-wrap items-center gap-2.5 border-b border-line px-4 py-3">
-        <SearchBox action="/passengers" label="Search passengers" placeholder="Name, client or document" q={q} />
-      </div>
-      {result.rows.length ? (
-        <PassengerTable rows={result.rows} label="Passengers" columns={["client", "nationality", "profile"]} />
-      ) : (
-        <p className="p-7 text-center text-muted">
-          {q ? `No passengers match “${q}”. Check the spelling, or search by client.` : "No passengers on file yet. Add them from a client’s profile, or add a customer."}
+    <>
+      {/* From the menu's search box. The number typed is not repeated here. */}
+      {sp.notfound === "1" ? (
+        <p role="status" className="rounded-lg bg-warn-bg px-3.5 py-2.5 text-[13px] text-warn">
+          Nobody on file has that passport or Ghana Card number. Type the whole number, or search by name.
         </p>
-      )}
-      <Pager page={result.page} pages={result.pages} total={result.total} href={href} />
-    </Card>
+      ) : null}
+      <Card className="flex flex-col">
+        <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-line px-4 py-3">
+          <FilterTabs
+            label="Personnel groups"
+            tabs={TABS.map((t) => ({ label: t === "all" ? "View all" : CATEGORY_GROUP[t], count: result.counts[t], href: href({ group: t }), on: t === tab }))}
+          />
+          <SearchBox action="/passengers" label="Search personnel" placeholder="Name, company or nationality" q={q} hidden={tab !== "all" ? { group: tab } : undefined} />
+        </div>
+        {result.rows.length ? (
+          <PassengerTable rows={result.rows} label="Personnel" columns={["client", "category", "nationality", "profile"]} />
+        ) : (
+          <p className="p-7 text-center text-muted">
+            {q ? `No personnel match “${q}”. Check the spelling, or search by company.` : tab === "all" ? "No personnel on file yet. Add them from a client’s page, or add a walk-in." : `No ${CATEGORY_GROUP[tab]} on file yet.`}
+          </p>
+        )}
+        <Pager page={result.page} pages={result.pages} total={result.total} href={(n) => href({ page: n })} />
+      </Card>
+    </>
   );
 }
